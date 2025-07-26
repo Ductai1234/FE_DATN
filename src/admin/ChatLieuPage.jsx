@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, Select, Space, Popconfirm } from 'antd';
-import { TagOutlined } from '@ant-design/icons';
+import Swal from 'sweetalert2';
 import '../styles/AdminPanel.css';
 import { message } from 'antd';
+import Switch from "antd/lib/switch";
 
 const { Option } = Select;
 
@@ -11,24 +12,79 @@ export default function ChatLieuPage() {
   const [editingItem, setEditingItem] = useState(null);
   const [form] = Form.useForm();
   const [chatLieus, setChatLieus] = useState([]);
-  const [kichThuocs, setKichThuocs] = useState([]);
-  const [xuatXus, setXuatXus] = useState([]);
+  const [showTrashModal, setShowTrashModal] = useState(false);
+  const [trashList, setTrashList] = useState([]);
+
+  const fetchAll = () => {
+    fetch('http://localhost:8080/api/chat-lieu/getAllFull')
+      .then(response => response.json())
+      .then(data => setChatLieus(data));
+  };
+  const fetchTrash = () => {
+    fetch('http://localhost:8080/api/chat-lieu/getThungRac')
+      .then(res => res.json())
+      .then(data => setTrashList(data));
+  };
+  const handleDelete = (id) => {
+    Swal.fire({
+      title: 'Bạn có chắc chắn muốn xóa mục này?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Có',
+      cancelButtonText: 'Không',
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch(`http://localhost:8080/api/chat-lieu/del/${id}`, { method: 'DELETE' })
+          .then(res => { if (!res.ok) throw new Error(); })
+          .then(() => {
+            Swal.fire({ icon: 'success', title: 'Xóa thành công', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+            fetchAll();
+          })
+          .catch(() => {
+            Swal.fire({ icon: 'error', title: 'Xóa thất bại', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+          });
+      }
+    });
+  };
+  const handleRestore = (id) => {
+    fetch(`http://localhost:8080/api/chat-lieu/khoi-phuc/${id}`, { method: 'PUT' })
+      .then(res => { if (!res.ok) throw new Error(); })
+      .then(() => {
+        Swal.fire({ icon: 'success', title: 'Khôi phục thành công', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+        fetchTrash();
+        fetchAll();
+      })
+      .catch(() => {
+        Swal.fire({ icon: 'error', title: 'Khôi phục thất bại', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+      });
+  };
 
   useEffect(() => {
-    fetch('http://localhost:8080/api/chat-lieu/getAll')
-      .then(response => response.json())
-      .then(data => setChatLieus(data))
-      .catch(error => console.error('Lỗi khi gọi API chất liệu:', error));
+    fetchAll();
   }, []);
 
   const columns = [
-    { title: 'Id', dataIndex: 'id', key: 'id' },
+    { 
+      title: 'STT', 
+      key: 'stt',
+      render: (text, record, index) => index + 1 
+    },
     { title: 'Tên Chất Liệu', dataIndex: 'tenChatLieu', key: 'tenChatLieu' },
     {
       title: 'Trạng Thái',
       dataIndex: 'trangThai',
       key: 'trangThai',
-      render: (value) => value === 1 ? 'Đang hoạt động' : 'Không hoạt động'
+      render: (value, record) => (
+        <Switch
+          checked={value === 1}
+          checkedChildren=""
+          unCheckedChildren=""
+          style={{ backgroundColor: value === 1 ? '#43a047' : '#e53935' }}
+          onChange={() => handleChangeTrangThai(record)}
+        />
+      ),
     },
     {
       title: 'Hành Động',
@@ -36,14 +92,7 @@ export default function ChatLieuPage() {
       render: (_, record) => (
         <Space size="middle">
           <Button type="primary" onClick={() => handleEdit(record)}>Sửa</Button>
-          <Popconfirm
-            title="Bạn có chắc chắn muốn xóa mục này?"
-            onConfirm={() => message.info(`Bạn đã click Xóa chất liệu ${record.MaChatLieu}`)}
-            okText="Có"
-            cancelText="Không"
-          >
-            <Button type="danger">Xóa</Button>
-          </Popconfirm>
+          <Button type="danger" onClick={() => handleDelete(record.id)}>Xóa</Button>
         </Space>
       ),
     },
@@ -91,13 +140,27 @@ export default function ChatLieuPage() {
           return response.json();
         })
         .then(data => {
-          message.success({ content: 'Thêm mới thành công!', duration: 2 });
-          fetch('http://localhost:8080/api/chat-lieu/getAll')
-            .then(res => res.json())
-            .then(data => setChatLieus(data));
+          Swal.fire({
+            icon: 'success',
+            title: 'Thêm thành công',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
+          fetchAll();
         })
         .catch(error => {
-          message.error('Thêm mới thất bại!');
+          Swal.fire({
+            icon: 'success',
+            title: 'Thêm thất bại',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           console.error(error);
         });
     }
@@ -113,26 +176,83 @@ export default function ChatLieuPage() {
       body: JSON.stringify(values),
     })
       .then(response => {
-        if (!response.ok) throw new Error('Cập nhật thất bại');
+        Swal.fire({
+          icon: 'error',
+          title: 'Sửa thất bại',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 1500,
+          width: 250
+        });
         return response.json();
       })
       .then(data => {
-        message.success({ content: 'Cập nhật thành công!', duration: 2 });
-        fetch('http://localhost:8080/api/chat-lieu/getAll')
-          .then(res => res.json())
-          .then(data => setChatLieus(data));
+        Swal.fire({
+          icon: 'success',
+          title: 'Sửa thành công',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 1500,
+          width: 250
+        });
+        fetchAll();
       })
       .catch(error => {
-        message.error('Cập nhật thất bại!');
+        Swal.fire({
+          icon: 'success',
+          title: 'Sửa thất bại',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 1500,
+          width: 250
+        });
         console.error(error);
       });
+  };
+
+  // Thêm hàm xử lý đổi trạng thái
+  const handleChangeTrangThai = async (item) => {
+    const isActive = item.trangThai === 1;
+    const result = await Swal.fire({
+      title: isActive ? 'Bạn có chắc chắn muốn ngừng hoạt động chất liệu này?' : 'Bạn có chắc chắn muốn chuyển sang hoạt động?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Có',
+      cancelButtonText: 'Không',
+    });
+    if (!result.isConfirmed) return;
+    try {
+      if (isActive) {
+        await fetch(`http://localhost:8080/api/chat-lieu/del/${item.id}`, { method: 'DELETE' });
+      } else {
+        await fetch(`http://localhost:8080/api/chat-lieu/khoi-phuc/${item.id}`, { method: 'PUT' });
+      }
+      fetchAll();
+      Swal.fire({
+        icon: 'success',
+        title: 'Cập nhật trạng thái thành công!',
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 1500,
+        width: 250
+      });
+    } catch (error) {
+      Swal.fire('Lỗi', 'Không thể cập nhật trạng thái', 'error');
+    }
   };
 
   return (
     <div className="admin-content-page">
       <div className="page-header">
         <h2 className="page-title">Quản lý Chất Liệu</h2>
-        <Button type="primary" onClick={handleAdd}>Thêm Chất Liệu Mới</Button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <Button type="primary" onClick={handleAdd}>Thêm Chất Liệu Mới</Button>
+          
+        </div>
       </div>
       <Table dataSource={chatLieus} columns={columns} rowKey="id" pagination={false} />
       
@@ -170,7 +290,7 @@ export default function ChatLieuPage() {
           </Form.Item>
         </Form>
       </Modal>
-      <Button onClick={() => message.success('Test thông báo!')}>Test</Button>
+      
 
     </div>
   );

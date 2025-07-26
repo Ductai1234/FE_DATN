@@ -14,7 +14,7 @@ function OrderHistory() {
 
   const fetchOrders = async () => {
     try {
-      const response = await axios.get('http://localhost:3001/api/orders');
+      const response = await axios.get('http://localhost:8080/api/donhang');
       setOrders(response.data);
       setLoading(false);
     } catch (error) {
@@ -39,7 +39,10 @@ function OrderHistory() {
       title: 'Tổng tiền',
       dataIndex: 'totalAmount',
       key: 'totalAmount',
-      render: (amount) => `${amount.toLocaleString('vi-VN')} VNĐ`,
+      render: (amount) =>
+        typeof amount === 'number' && !isNaN(amount)
+          ? `${amount.toLocaleString('vi-VN')} VNĐ`
+          : '0 VNĐ',
     },
     {
       title: 'Trạng thái',
@@ -68,6 +71,13 @@ function OrderHistory() {
         
         return <Tag color={color}>{text}</Tag>;
       },
+    },
+    {
+      title: 'Xem chi tiết',
+      key: 'action',
+      render: (_, record) => (
+        <a href={`/orders/${record.id}`}>Xem chi tiết</a>
+      ),
     },
   ];
 

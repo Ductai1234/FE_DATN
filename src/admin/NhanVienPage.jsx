@@ -3,6 +3,7 @@ import { Table, Button, Modal, Form, Input, DatePicker, Select, Space, message, 
 import { UserOutlined, MailOutlined, PhoneOutlined, HomeOutlined, IdcardOutlined, KeyOutlined, CalendarOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import moment from 'moment';
 import '../styles/AdminPanel.css'; // Import the CSS file
+import Swal from 'sweetalert2';
 
 const { Option } = Select;
 
@@ -19,6 +20,32 @@ export default function NhanVienPage() {
       .then(data => setNhanViens(data))
       .catch(error => console.error('Lỗi khi gọi API kích thước:', error));
   }, []);
+
+  const handleDelete = (id) => {
+    Swal.fire({
+      title: 'Bạn có chắc chắn muốn xóa nhân viên này?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Có',
+      cancelButtonText: 'Không',
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch(`http://localhost:8080/api/nhanvien/delete/${id}`, { method: 'DELETE' })
+          .then(res => { if (!res.ok) throw new Error(); })
+          .then(() => {
+            Swal.fire({ icon: 'success', title: 'Xóa thành công', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+            fetch('http://localhost:8080/api/nhanvien')
+              .then(res => res.json())
+              .then(data => setNhanViens(data));
+          })
+          .catch(() => {
+            Swal.fire({ icon: 'error', title: 'Xóa thất bại', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+          });
+      }
+    });
+  };
 
   const columns = [
     { title: 'ID', dataIndex: 'id', key: 'id' },
@@ -52,14 +79,7 @@ export default function NhanVienPage() {
       render: (_, record) => (
         <Space size="middle">
           <Button type="primary" onClick={() => handleEdit(record)}>Sửa</Button>
-          <Popconfirm
-            title="Bạn có chắc chắn muốn xóa nhân viên này?"
-            onConfirm={() => message.info(`Bạn đã click Xóa nhân viên ${record.MaNhanVien}`)}
-            okText="Có"
-            cancelText="Không"
-          >
-            <Button type="danger">Xóa</Button>
-          </Popconfirm>
+          <Button type="danger" onClick={() => handleDelete(record.id)}>Xóa</Button>
         </Space>
       ),
     },

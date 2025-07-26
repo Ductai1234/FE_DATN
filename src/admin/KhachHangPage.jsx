@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Swal from 'sweetalert2';
 import { Table, Button, Modal, Form, Input, DatePicker, Select, Space, message, Popconfirm } from 'antd';
 import { UserOutlined, MailOutlined, PhoneOutlined, HomeOutlined, KeyOutlined, CalendarOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import moment from 'moment';
@@ -21,12 +22,55 @@ export default function KhachHangPage() {
       .catch(error => console.error('Lỗi khi gọi API kích thước:', error));
   }, []);
 
+  const handleDelete = (id) => {
+    Swal.fire({
+      title: 'Bạn có chắc chắn muốn xóa khách hàng này?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Có',
+      cancelButtonText: 'Không',
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch(`http://localhost:8080/api/khachhang/delete/${id}`, { method: 'DELETE' })
+          .then(res => {
+            if (res.ok) return true;
+            if (res.status === 404 || res.status === 410) return false;
+            throw new Error();
+          })
+          .then((found) => {
+            if (found === true) {
+              Swal.fire({ icon: 'success', title: 'Xóa thành công', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+            } else {
+              Swal.fire({ icon: 'info', title: 'Khách hàng đã bị xóa hoặc không tồn tại', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+            }
+            fetch('http://localhost:8080/api/khachhang')
+              .then(res => res.json())
+              .then(data => setKhachHangs(data));
+          })
+          .catch(() => {
+            Swal.fire({ icon: 'error', title: 'Xóa thất bại',text:'Khách Hàng Này Đang Có Liên Quan Đến Đơn Hàng K Thể Xóa', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+          });
+      }
+    });
+  };
+
   const columns = [
-    { title: 'ID', dataIndex: 'id', key: 'id' },
+    { 
+      title: 'STT', 
+      key: 'stt',
+      render: (text, record, index) => index + 1 
+    },
     { title: 'Tên KH', dataIndex: 'tenKhachHang', key: 'tenKhachHang' },
     { title: 'email', dataIndex: 'email', key: 'email' },
     { title: 'SĐT', dataIndex: 'soDienThoai', key: 'soDienThoai' },
-    { title: 'Ngày Sinh', dataIndex: 'ngaySinh', key: 'ngaySinh' },
+    {
+      title: 'Ngày Sinh',
+      dataIndex: 'ngaySinh',
+      key: 'ngaySinh',
+      render: (value) => value ? new Date(value).toLocaleDateString('vi-VN') : ''
+    },
     {
       title: 'Giới Tính',
       dataIndex: 'gioiTinh',
@@ -35,25 +79,12 @@ export default function KhachHangPage() {
     },
     { title: 'Địa Chỉ', dataIndex: 'diaChi', key: 'diaChi' },
     {
-      title: 'Trạng Thái',
-      dataIndex: 'trangThai',
-      key: 'trangThai',
-      render: value => value ? 'Đang hoạt động' : 'Tạm ngưng'
-    },
-    {
       title: 'Hành Động',
       key: 'actions',
       render: (_, record) => (
         <Space size="middle">
           <Button type="primary" onClick={() => handleEdit(record)}>Sửa</Button>
-          <Popconfirm
-            title="Bạn có chắc chắn muốn xóa khách hàng này?"
-            onConfirm={() => message.info(`Bạn đã click Xóa khách hàng ${record.MaKhachHang}`)}
-            okText="Có"
-            cancelText="Không"
-          >
-            <Button type="danger">Xóa</Button>
-          </Popconfirm>
+          <Button type="danger" onClick={() => handleDelete(record.id)}>Xóa</Button>
         </Space>
       ),
     },
@@ -113,13 +144,29 @@ export default function KhachHangPage() {
           return response.json();
         })
         .then(data => {
-          message.success({ content: 'Cập nhật khách hàng thành công!', duration: 2 });
+          Swal.fire({
+            icon: 'success',
+            title: 'Cập nhật thành công',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           fetch('http://localhost:8080/api/khachhang')
             .then(res => res.json())
             .then(data => setKhachHangs(data));
         })
         .catch(error => {
-          message.error('Cập nhật thất bại!');
+          Swal.fire({
+            icon: 'success',
+            title: 'Cập nhật thất bại',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           console.error(error);
         });
     } else {
@@ -129,18 +176,40 @@ export default function KhachHangPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dataSend),
       })
-        .then(response => {
-          if (!response.ok) throw new Error('Thêm mới thất bại');
+        .then(async response => {
+          if (!response.ok) {
+            // Lấy message lỗi từ BE (ví dụ: số điện thoại đã tồn tại)
+            const errorMessage = await response.text();
+            Swal.fire({
+              icon: 'error',
+              title: 'Thêm thất bại',
+              text: "Dữ liệu khách hàng đang bị trùng hoặc thiếu",
+              toast: true,
+              position: 'top-end',
+              showConfirmButton: false,
+              timer: 1800,
+              width: 250
+            });
+            throw new Error(errorMessage);
+          }
           return response.json();
         })
         .then(data => {
-          message.success({ content: 'Thêm khách hàng thành công!', duration: 2 });
+          Swal.fire({
+            icon: 'success',
+            title: 'Thêm thành công',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           fetch('http://localhost:8080/api/khachhang')
             .then(res => res.json())
             .then(data => setKhachHangs(data));
         })
         .catch(error => {
-          message.error('Thêm mới thất bại!');
+          // Đã hiển thị lỗi ở trên, không cần Swal nữa
           console.error(error);
         });
     }
@@ -216,16 +285,6 @@ export default function KhachHangPage() {
             rules={[{ required: true, message: 'Vui lòng nhập Địa Chỉ!' }]}
           >
             <Input prefix={<HomeOutlined />} placeholder="Địa Chỉ" />
-          </Form.Item>
-          <Form.Item
-            name="trangThai"
-            label="Trạng Thái"
-            rules={[{ required: true, message: 'Vui lòng chọn Trạng Thái!' }]}
-          >
-            <Select placeholder="Chọn Trạng Thái">
-              <Option value={1}>Đang hoạt động</Option>
-              <Option value={0}>Tạm ngưng</Option>
-            </Select>
           </Form.Item>
           <Form.Item>
             <Button type="primary" htmlType="submit">

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, Select, Space, message, Popconfirm } from 'antd';
 import { TagOutlined } from '@ant-design/icons';
+import Swal from 'sweetalert2';
+import Switch from "antd/lib/switch";
 import '../styles/AdminPanel.css';
 
 const { Option } = Select;
@@ -10,32 +12,51 @@ export default function ThuongHieuPage() {
   const [editingItem, setEditingItem] = useState(null);
   const [form] = Form.useForm();
   const [thuongHieus, setThuongHieus] = useState([]);
+  // Thêm state cho modal thùng rác và danh sách thương hiệu ngừng hoạt động
+  const [showTrashModal, setShowTrashModal] = useState(false);
+  const [trashThuongHieus, setTrashThuongHieus] = useState([]);
+
+  const fetchTrashThuongHieus = () => {
+    fetch('http://localhost:8080/api/thuong-hieu/getThungRac')
+      .then(res => res.json())
+      .then(data => setTrashThuongHieus(data));
+  };
 
   useEffect(() => {
-    fetch('http://localhost:8080/api/thuong-hieu/getAll')
+    fetch('http://localhost:8080/api/thuong-hieu/getAllFull')
       .then(response => response.json())
       .then(data => setThuongHieus(data))
       .catch(error => console.error('Lỗi khi gọi API kích thước:', error));
   }, []);
 
   const columns = [
-    { title: 'ID', dataIndex: 'id', key: 'id' },
+    { 
+      title: 'STT', 
+      key: 'stt',
+      render: (text, record, index) => index + 1 
+    },
     { title: 'Tên Thương Hiệu', dataIndex: 'tenThuongHieu', key: 'tenThuongHieu' },
-    { title: 'Trạng Thái', dataIndex: 'trangThai', key: 'trangThai' },
+    {
+      title: 'Trạng Thái',
+      dataIndex: 'trangThai',
+      key: 'trangThai',
+      render: (value, record) => (
+        <Switch
+          checked={value === 1}
+          checkedChildren=""
+          unCheckedChildren=""
+          style={{ backgroundColor: value === 1 ? '#43a047' : '#e53935' }}
+          onChange={() => handleChangeTrangThai(record)}
+        />
+      ),
+    },
     {
       title: 'Hành Động',
       key: 'actions',
       render: (_, record) => (
         <Space size="middle">
           <Button type="primary" onClick={() => handleEdit(record)}>Sửa</Button>
-          <Popconfirm
-            title="Bạn có chắc chắn muốn xóa mục này?"
-            onConfirm={() => message.info(`Bạn đã click Xóa thương hiệu ${record.MaThuongHieu}`)}
-            okText="Có"
-            cancelText="Không"
-          >
-            <Button type="danger">Xóa</Button>
-          </Popconfirm>
+          <Button type="danger" onClick={() => handleDelete(record.id)}>Xóa</Button>
         </Space>
       ),
     },
@@ -79,12 +100,28 @@ export default function ThuongHieuPage() {
         }),
       })
         .then(response => {
-          if (!response.ok) throw new Error('Cập nhật thất bại');
+          Swal.fire({
+            icon: 'error',
+            title: 'Sửa thất bại',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           return response.json();
         })
         .then(data => {
-          message.success({ content: 'Cập nhật thành công!', duration: 2 });
-          fetch('http://localhost:8080/api/thuong-hieu/getAll')
+          Swal.fire({
+            icon: 'success',
+            title: 'Sửa thành công',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
+          fetch('http://localhost:8080/api/thuong-hieu/getAllFull')
             .then(res => res.json())
             .then(data => setThuongHieus(data));
         })
@@ -103,12 +140,28 @@ export default function ThuongHieuPage() {
         }),
       })
         .then(response => {
-          if (!response.ok) throw new Error('Thêm mới thất bại');
+          Swal.fire({
+            icon: 'error',
+            title: 'Thêm thất bại',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           return response.json();
         })
         .then(data => {
-          message.success({ content: 'Thêm mới thành công!', duration: 2 });
-          fetch('http://localhost:8080/api/thuong-hieu/getAll')
+          Swal.fire({
+            icon: 'success',
+            title: 'Thêm thành công',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
+          fetch('http://localhost:8080/api/thuong-hieu/getAllFull')
             .then(res => res.json())
             .then(data => setThuongHieus(data));
         })
@@ -120,11 +173,133 @@ export default function ThuongHieuPage() {
     handleCancel();
   };
 
+  // Sửa lại hàm handleDelete để dùng DELETE và hiển thị modal xác nhận bằng Swal
+  const handleDelete = (id) => {
+    Swal.fire({
+      title: 'Bạn có chắc chắn muốn xóa thương hiệu này?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Có',
+      cancelButtonText: 'Không',
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch(`http://localhost:8080/api/thuong-hieu/del/${id}`, {
+          method: 'DELETE',
+        })
+          .then(res => {
+            if (!res.ok) throw new Error('Lỗi khi chuyển trạng thái!');
+            return res.json();
+          })
+          .then(() => {
+            Swal.fire({
+              icon: 'success',
+              title: 'Xóa thành công',
+              toast: true,
+              position: 'top-end',
+              showConfirmButton: false,
+              timer: 1500,
+              width: 250
+            });
+            fetch('http://localhost:8080/api/thuong-hieu/getAllFull')
+              .then(res => res.json())
+              .then(data => setThuongHieus(data));
+          })
+          .catch(() => {
+            Swal.fire({
+              icon: 'error',
+              title: 'Xóa thất bại',
+              toast: true,
+              position: 'top-end',
+              showConfirmButton: false,
+              timer: 1500,
+              width: 250
+            });
+          });
+      }
+    });
+  };
+
+  // Thêm hàm handleRestore
+  const handleRestore = (id) => {
+    fetch(`http://localhost:8080/api/thuong-hieu/khoi-phuc/${id}`, {
+      method: 'PUT',
+    })
+      .then(res => {
+        if (!res.ok) throw new Error('Lỗi khi khôi phục!');
+        return; // Không gọi res.json() nữa
+      })
+      .then(() => {
+        Swal.fire({
+          icon: 'success',
+          title: 'Khôi phục thành công',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 1500,
+          width: 250
+        });
+        fetchTrashThuongHieus();
+        fetch('http://localhost:8080/api/thuong-hieu/getAllFull')
+          .then(res => res.json())
+          .then(data => setThuongHieus(data));
+      })
+      .catch(() => {
+        Swal.fire({
+          icon: 'error',
+          title: 'Khôi phục thất bại',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 1500,
+          width: 250
+        });
+      });
+  };
+
+  // Thêm hàm xử lý đổi trạng thái
+  const handleChangeTrangThai = async (item) => {
+    const isActive = item.trangThai === 1;
+    const result = await Swal.fire({
+      title: isActive ? 'Bạn có chắc chắn muốn ngừng hoạt động thương hiệu này?' : 'Bạn có chắc chắn muốn chuyển sang hoạt động?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Có',
+      cancelButtonText: 'Không',
+    });
+    if (!result.isConfirmed) return;
+    try {
+      if (isActive) {
+        await fetch(`http://localhost:8080/api/thuong-hieu/del/${item.id}`, { method: 'DELETE' });
+      } else {
+        await fetch(`http://localhost:8080/api/thuong-hieu/khoi-phuc/${item.id}`, { method: 'PUT' });
+      }
+      fetch('http://localhost:8080/api/thuong-hieu/getAllFull')
+        .then(res => res.json())
+        .then(data => setThuongHieus(data));
+      Swal.fire({
+        icon: 'success',
+        title: 'Cập nhật trạng thái thành công!',
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 1500,
+        width: 250
+      });
+    } catch (error) {
+      Swal.fire('Lỗi', 'Không thể cập nhật trạng thái', 'error');
+    }
+  };
+
   return (
     <div className="admin-content-page">
       <div className="page-header">
         <h2 className="page-title">Quản lý Thương Hiệu</h2>
-        <Button type="primary" onClick={handleAdd}>Thêm Thương Hiệu Mới</Button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <Button type="primary" onClick={handleAdd}>Thêm Thương Hiệu Mới</Button>
+          
+        </div>
       </div>
       <Table dataSource={thuongHieus} columns={columns} rowKey="id" pagination={false} />
 
@@ -172,6 +347,9 @@ export default function ThuongHieuPage() {
           </Form.Item>
         </Form>
       </Modal>
+
+      {/* Thêm modal hiển thị danh sách thương hiệu ngừng hoạt động */}
+      
     </div>
   );
 } 

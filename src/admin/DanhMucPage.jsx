@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import Swal from 'sweetalert2';
 import { Table, Button, Modal, Form, Input, Select, Space, message, Popconfirm } from 'antd';
 import { TagOutlined } from '@ant-design/icons';
 import '../styles/AdminPanel.css';
+import Switch from "antd/lib/switch";
 
 const { Option } = Select;
 
@@ -10,31 +12,90 @@ export default function DanhMucPage() {
   const [editingItem, setEditingItem] = useState(null);
   const [form] = Form.useForm();
   const [danhMucs, setDanhMucs] = useState([]);
+  const [showTrashModal, setShowTrashModal] = useState(false);
+  const [trashList, setTrashList] = useState([]);
+
   useEffect(() => {
-    fetch('http://localhost:8080/api/danh-muc/getAll')
+    fetch('http://localhost:8080/api/danh-muc/getAllFull')
       .then(response => response.json())
       .then(data => setDanhMucs(data))
       .catch(error => console.error('Lỗi khi gọi API kích thước:', error));
   }, []);
 
+  const fetchAll = () => {
+    fetch('http://localhost:8080/api/danh-muc/getAllFull')
+      .then(response => response.json())
+      .then(data => setDanhMucs(data));
+  };
+  const fetchTrash = () => {
+    fetch('http://localhost:8080/api/danh-muc/getThungRac')
+      .then(res => res.json())
+      .then(data => setTrashList(data));
+  };
+  const handleDelete = (id) => {
+    Swal.fire({
+      title: 'Bạn có chắc chắn muốn xóa mục này?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Có',
+      cancelButtonText: 'Không',
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch(`http://localhost:8080/api/danh-muc/del/${id}`, { method: 'DELETE' })
+          .then(res => { if (!res.ok) throw new Error(); })
+          .then(() => {
+            Swal.fire({ icon: 'success', title: 'Xóa thành công', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+            fetchAll();
+          })
+          .catch(() => {
+            Swal.fire({ icon: 'error', title: 'Xóa thất bại', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+          });
+      }
+    });
+  };
+  const handleRestore = (id) => {
+    fetch(`http://localhost:8080/api/danh-muc/khoi-phuc/${id}`, { method: 'PUT' })
+      .then(res => { if (!res.ok) throw new Error(); })
+      .then(() => {
+        Swal.fire({ icon: 'success', title: 'Khôi phục thành công', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+        fetchTrash();
+        fetchAll();
+      })
+      .catch(() => {
+        Swal.fire({ icon: 'error', title: 'Khôi phục thất bại', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, width: 250 });
+      });
+  };
+
   const columns = [
-    { title: 'ID', dataIndex: 'id', key: 'id' },
+    { 
+      title: 'STT', 
+      key: 'stt',
+      render: (text, record, index) => index + 1 
+    },
     { title: 'Tên Danh Mục', dataIndex: 'tenDanhMuc', key: 'tenDanhMuc' },
-    { title: 'Trạng Thái', dataIndex: 'trangThai', key: 'trangThai' },
+    {
+      title: 'Trạng Thái',
+      dataIndex: 'trangThai',
+      key: 'trangThai',
+      render: (value, record) => (
+        <Switch
+          checked={value === 1}
+          checkedChildren=""
+          unCheckedChildren=""
+          style={{ backgroundColor: value === 1 ? '#43a047' : '#e53935' }}
+          onChange={() => handleChangeTrangThai(record)}
+        />
+      ),
+    },
     {
       title: 'Hành Động',
       key: 'actions',
       render: (_, record) => (
         <Space size="middle">
           <Button type="primary" onClick={() => handleEdit(record)}>Sửa</Button>
-          <Popconfirm
-            title="Bạn có chắc chắn muốn xóa mục này?"
-            onConfirm={() => message.info(`Bạn đã click Xóa danh mục ${record.MaDanhMuc}`)}
-            okText="Có"
-            cancelText="Không"
-          >
-            <Button type="danger">Xóa</Button>
-          </Popconfirm>
+          <Button type="danger" onClick={() => handleDelete(record.id)}>Xóa</Button>
         </Space>
       ),
     },
@@ -78,12 +139,28 @@ export default function DanhMucPage() {
         }),
       })
         .then(response => {
-          if (!response.ok) throw new Error('Cập nhật thất bại');
+          Swal.fire({
+            icon: 'error',
+            title: 'Cập nhật thất bại',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           return response.json();
         })
         .then(data => {
-          message.success({ content: 'Cập nhật thành công!', duration: 2 });
-          fetch('http://localhost:8080/api/danh-muc/getAll')
+          Swal.fire({
+            icon: 'success',
+            title: 'Cập nhật thành công',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
+          fetch('http://localhost:8080/api/danh-muc/getAllFull')
             .then(res => res.json())
             .then(data => setDanhMucs(data));
         })
@@ -106,24 +183,75 @@ export default function DanhMucPage() {
           return response.json();
         })
         .then(data => {
-          message.success({ content: 'Thêm mới thành công!', duration: 2 });
-          fetch('http://localhost:8080/api/danh-muc/getAll')
+          Swal.fire({
+            icon: 'success',
+            title: 'Thêm thành công',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
+          fetch('http://localhost:8080/api/danh-muc/getAllFull')
             .then(res => res.json())
             .then(data => setDanhMucs(data));
         })
         .catch(error => {
-          message.error('Thêm mới thất bại!');
+          Swal.fire({
+            icon: 'error',
+            title: 'Thêm thất bại',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           console.error(error);
         });
     }
     handleCancel();
   };
 
+  // Thêm hàm xử lý đổi trạng thái
+  const handleChangeTrangThai = async (item) => {
+    const isActive = item.trangThai === 1;
+    const result = await Swal.fire({
+      title: isActive ? 'Bạn có chắc chắn muốn ngừng hoạt động danh mục này?' : 'Bạn có chắc chắn muốn chuyển sang hoạt động?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Có',
+      cancelButtonText: 'Không',
+    });
+    if (!result.isConfirmed) return;
+    try {
+      if (isActive) {
+        await fetch(`http://localhost:8080/api/danh-muc/del/${item.id}`, { method: 'DELETE' });
+      } else {
+        await fetch(`http://localhost:8080/api/danh-muc/khoi-phuc/${item.id}`, { method: 'PUT' });
+      }
+      fetchAll();
+      Swal.fire({
+        icon: 'success',
+        title: 'Cập nhật trạng thái thành công!',
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 1500,
+        width: 250
+      });
+    } catch (error) {
+      Swal.fire('Lỗi', 'Không thể cập nhật trạng thái', 'error');
+    }
+  };
+
   return (
     <div className="admin-content-page">
       <div className="page-header">
         <h2 className="page-title">Quản lý Danh Mục</h2>
-        <Button type="primary" onClick={handleAdd}>Thêm Danh Mục Mới</Button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <Button type="primary" onClick={handleAdd}>Thêm Danh Mục Mới</Button>
+          
+        </div>
       </div>
       <Table dataSource={danhMucs} columns={columns} rowKey="id" pagination={false} />
 
@@ -171,6 +299,8 @@ export default function DanhMucPage() {
           </Form.Item>
         </Form>
       </Modal>
+
+      
     </div>
   );
 } 

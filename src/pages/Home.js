@@ -1,13 +1,11 @@
 import React from 'react';
-import { Row, Col, Card, Typography, Divider, Button, Tag, Space, Rate } from 'antd';
+import { Row, Col, Card, Typography, Divider, Button, Tag } from 'antd';
 import { Link } from 'react-router-dom';
-// import Header from '../components/Header'; // Không cần import Header ở đây
 import HeroSection from '../components/HeroSection';
-// import Footer from '../components/Footer'; // Không cần import Footer ở đây
+import '../styles/Home.css';
 
 const { Title, Text } = Typography;
 
-// Dữ liệu mẫu cho sản phẩm nổi bật
 const featuredProducts = [
   {
     id: 1,
@@ -71,7 +69,6 @@ const featuredProducts = [
   },
 ];
 
-// Dữ liệu mẫu cho sản phẩm mới về (có thể trùng với sản phẩm nổi bật, hoặc lấy từ nguồn khác)
 const newArrivals = [
   {
     id: 6,
@@ -123,7 +120,6 @@ const newArrivals = [
   },
 ];
 
-// Dữ liệu mẫu cho sản phẩm giảm giá
 const onSaleProducts = [
   {
     id: 10,
@@ -151,7 +147,6 @@ const onSaleProducts = [
   },
 ];
 
-// Dữ liệu mẫu cho danh mục
 const categories = [
   {
     name: 'Giày thể thao',
@@ -181,48 +176,40 @@ const categories = [
 
 function ProductCard({ product }) {
   const displayPrice = product.originalPrice ? (
-    <>
-      <Text delete style={{ fontSize: '13px', color: '#999' }}>{product.originalPrice.toLocaleString('vi-VN')}đ</Text>
-      <Text strong style={{ color: '#f5222d', marginLeft: '8px' }}>{product.price.toLocaleString('vi-VN')}đ</Text>
-    </>
+    <div className="price-box">
+      <Text strong className="price-sale">{product.price.toLocaleString('vi-VN')}đ</Text>
+      <Text delete className="price-original">{product.originalPrice.toLocaleString('vi-VN')}đ</Text>
+    </div>
   ) : (
-    <Text strong style={{ color: '#333' }}>{product.price.toLocaleString('vi-VN')}đ</Text>
+    <Text strong className="price-sale">{product.price.toLocaleString('vi-VN')}đ</Text>
   );
 
   return (
     <Card
       hoverable
-      style={{ width: '100%', position: 'relative', borderRadius: '8px', overflow: 'hidden' }}
+      className="product-card"
       cover={
-        <div style={{ position: 'relative', height: 200, backgroundColor: '#f0f0f0', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          <img alt={product.name} src={product.image} style={{ height: '100%', width: '100%', objectFit: 'cover' }} />
-          
-          <div style={{ position: 'absolute', top: 0, left: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {product.isHotSale && <Tag color="red" style={{ margin: 0, borderRadius: '0 8px 8px 0' }} icon={<span style={{ marginRight: 5 }}>⭐</span>}>SIÊU SALE</Tag>}
-            {product.isNew && <Tag color="blue" style={{ margin: 0, borderRadius: '0 8px 8px 0' }} icon={<span style={{ marginRight: 5 }}>✈️</span>}>HÀNG MỚI VỀ</Tag>}
-            {product.isExclusive && <Tag color="gold" style={{ margin: 0, borderRadius: '0 8px 8px 0' }} icon={<span style={{ marginRight: 5 }}>✨</span>}>ĐỘC QUYỀN</Tag>}
-          </div>
-
+        <div className="product-img-container">
+          <img
+            alt={product.name}
+            src={product.image}
+            onError={(e) => { e.target.onerror = null; e.target.src = '/unnamed.jpg'; }}
+            className="product-card-img"
+          />
           {product.discountPercentage && (
-            <Tag color="red" style={{ position: 'absolute', top: 0, right: 0, borderRadius: '0 0 0 8px', fontSize: '13px', padding: '4px 8px' }}>
-              -{product.discountPercentage}%
-            </Tag>
+            <Tag color="red" className="tag-discount">-{product.discountPercentage}%</Tag>
+          )}
+          {product.isNew && (
+            <Tag color="blue" className="tag-new">MỚI</Tag>
           )}
         </div>
       }
-      bodyStyle={{ padding: '12px 16px' }}
     >
-      <Card.Meta
-        title={
-          <div style={{ textAlign: 'center' }}>
-            <Text type="secondary" style={{ fontSize: '12px', marginBottom: '4px', display: 'block' }}>{product.brand}</Text>
-            <Title level={5} ellipsis={{ rows: 2 }} style={{ margin: '0 0 4px', height: 'auto' }}>{product.name}</Title>
-            {displayPrice}
-          </div>
-        }
-      />
-      <Link to={`/products/${product.id}`} style={{ display: 'block', marginTop: '12px' }}>
-        <Button type="primary" block>Xem chi tiết</Button>
+      <div className="product-brand"><Tag color="geekblue">{product.brand}</Tag></div>
+      <Title level={5} className="product-name" ellipsis={{ rows: 2 }}>{product.name}</Title>
+      <div className="product-price">{displayPrice}</div>
+      <Link to={`/products/${product.id}`}>
+        <Button type="primary" block className="btn-detail">Xem chi tiết</Button>
       </Link>
     </Card>
   );
@@ -231,14 +218,12 @@ function ProductCard({ product }) {
 function Home() {
   return (
     <div>
-      {/* <Header /> */}
       <HeroSection />
-
-      <div style={{ padding: '40px 10%' }}>
+      <div className="home-wrapper">
         <Divider orientation="left"><Title level={3}>Sản phẩm nổi bật</Title></Divider>
         <Row gutter={[24, 24]}>
-          {featuredProducts.map(product => (
-            <Col xs={12} sm={8} md={6} lg={4} key={product.id}>
+          {featuredProducts.slice(0, 4).map(product => (
+            <Col xs={24} sm={12} md={12} lg={6} key={product.id}>
               <ProductCard product={product} />
             </Col>
           ))}
@@ -265,10 +250,17 @@ function Home() {
         <Divider orientation="left"><Title level={3}>Khám phá theo danh mục</Title></Divider>
         <Row gutter={[16, 16]} justify="center">
           {categories.map((category, idx) => (
-            <Col key={idx} xs={12} sm={8} md={6} lg={4} style={{ textAlign: 'center' }}>
+            <Col key={idx} xs={12} sm={8} md={6} lg={4}>
               <Card
                 hoverable
-                cover={<img alt={category.name} src={category.img} style={{ height: 100, objectFit: 'cover' }} />}
+                className="category-card"
+                cover={
+                  <img
+                    alt={category.name}
+                    src={category.img}
+                    onError={(e) => { e.target.onerror = null; e.target.src = '/unnamed.jpg'; }}
+                  />
+                }
               >
                 <Card.Meta title={category.name} />
               </Card>
@@ -276,16 +268,14 @@ function Home() {
           ))}
         </Row>
 
-        <div style={{ textAlign: 'center', marginTop: '40px' }}>
+        <div className="btn-view-all">
           <Link to="/products">
             <Button type="primary" size="large">Xem tất cả sản phẩm</Button>
           </Link>
         </div>
       </div>
-
-      {/* <Footer /> */}
     </div>
   );
 }
 
-export default Home; 
+export default Home;

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, DatePicker, Select, Space, message, InputNumber, Popconfirm } from 'antd';
 import { TagOutlined, FileTextOutlined, CalendarOutlined, PoundOutlined, NumberOutlined, AlignLeftOutlined } from '@ant-design/icons';
 import moment from 'moment';
+import Swal from 'sweetalert2';
 import '../styles/AdminPanel.css'; // Import the CSS file
 import ProductManagementPage from './ProductManagementPage'; // Đảm bảo import này vẫn ở đó
 
@@ -21,7 +22,11 @@ export default function VoucherPage() {
   }, []);
 
   const columns = [
-    { title: 'ID', dataIndex: 'id', key: 'id' },
+    { 
+      title: 'STT', 
+      key: 'stt',
+      render: (text, record, index) => index + 1 
+    },
     { title: 'Mã Voucher', dataIndex: 'maVoucher', key: 'maVoucher' },
     { title: 'Tên Voucher', dataIndex: 'tenVoucher', key: 'tenVoucher' },
     { title: 'Loại Voucher', dataIndex: 'loaiVoucher', key: 'loaiVoucher' },
@@ -29,10 +34,9 @@ export default function VoucherPage() {
     { title: 'Số Lượng', dataIndex: 'soLuong', key: 'soLuong' },
     { title: 'Giá Trị', dataIndex: 'giaTri', key: 'giaTri' },
     { title: 'Đơn Tối Thiểu', dataIndex: 'donToiThieu', key: 'donToiThieu' },
-    { title: 'Ngày Bắt Đầu', dataIndex: 'ngayBatDau', key: 'ngayBatDau' },
-    { title: 'Ngày Kết Thúc', dataIndex: 'ngayKetThuc', key: 'ngayKetThuc' },
-    { title: 'Ngày Tạo', dataIndex: 'ngayTao', key: 'ngayTao' },
-    { title: 'Trạng Thái', dataIndex: 'trangThai', key: 'trangThai' },
+    { title: 'Ngày Bắt Đầu', dataIndex: 'ngayBatDau', key: 'ngayBatDau', render: (value) => value ? moment(value).format('DD/MM/YYYY') : '' },
+    { title: 'Ngày Kết Thúc', dataIndex: 'ngayKetThuc', key: 'ngayKetThuc', render: (value) => value ? moment(value).format('DD/MM/YYYY') : '' },
+    { title: 'Trạng Thái', dataIndex: 'trangThai', key: 'trangThai', render: (value) => value === 1 ? <span style={{ color: "green" }}>Đang hoạt động</span> : <span style={{ color: "red" }}>Hết Hạn</span> },
     
     {
       title: 'Hành Động',
@@ -40,14 +44,8 @@ export default function VoucherPage() {
       render: (_, record) => (
         <Space size="middle">
           <Button type="primary" onClick={() => handleEdit(record)}>Sửa</Button>
-          <Popconfirm
-            title="Bạn có chắc chắn muốn xóa voucher này?"
-            onConfirm={() => message.info(`Bạn đã click Xóa voucher ${record.MaVoucher}`)}
-            okText="Có"
-            cancelText="Không"
-          >
-            <Button type="danger">Xóa</Button>
-          </Popconfirm>
+          <Button type="danger" onClick={() =>handleDeleteVoucher(record.id)}>Xóa</Button>
+          
         </Space>
       ),
     },
@@ -84,12 +82,12 @@ export default function VoucherPage() {
     // Đảm bảo đúng định dạng dữ liệu gửi lên
     const dataSend = {
       ...values,
-      trangThai: Number(values.trangThai),
       soLuong: Number(values.soLuong),
       giaTri: Number(values.giaTri),
       donToiThieu: Number(values.donToiThieu),
       ngayBatDau: values.ngayBatDau ? values.ngayBatDau.format('YYYY-MM-DDTHH:mm:ss') : null,
       ngayKetThuc: values.ngayKetThuc ? values.ngayKetThuc.format('YYYY-MM-DDTHH:mm:ss') : null,
+      trangThai: editingVoucher ? Number(values.trangThai) : undefined, // Chỉ gửi trạng thái khi sửa
     };
     if (editingVoucher) {
       // Sửa
@@ -103,13 +101,30 @@ export default function VoucherPage() {
           return response.json();
         })
         .then(data => {
-          message.success({ content: 'Cập nhật voucher thành công!', duration: 2 });
+          Swal.fire({
+            icon: 'success',
+            title: 'Cập nhật thành thành công',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           fetch('http://localhost:8080/api/voucher')
             .then(res => res.json())
             .then(data => setVouchers(data));
         })
         .catch(error => {
-          message.error('Cập nhật thất bại!');
+          Swal.fire({
+            icon: 'error',
+            title: 'Cập nhật thất bại',
+            text: error.message || 'Vui lòng thử lại!',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 3000,
+            width: 300
+          });
           console.error(error);
         });
     } else {
@@ -124,18 +139,86 @@ export default function VoucherPage() {
           return response.json();
         })
         .then(data => {
-          message.success({ content: 'Thêm voucher thành công!', duration: 2 });
+          Swal.fire({
+            icon: 'success',
+            title: 'Thêm thành công',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           fetch('http://localhost:8080/api/voucher')
             .then(res => res.json())
             .then(data => setVouchers(data));
         })
         .catch(error => {
-          message.error('Thêm mới thất bại!');
+          Swal.fire({
+            icon: 'error',
+            title: 'Thêm thất bại',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
           console.error(error);
         });
     }
     handleCancel();
   };
+
+  const handleDeleteVoucher = (id) => {
+  Swal.fire({
+    title: 'Bạn có chắc chắn muốn xóa vĩnh viễn voucher này không?',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Có',
+    cancelButtonText: 'Không',
+    reverseButtons: true,
+  }).then((result) => {
+    if (result.isConfirmed) {
+      fetch(`http://localhost:8080/api/voucher/delete/${id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' }
+      })
+        .then(async response => {
+          if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(errorText || 'Có lỗi xảy ra!');
+          }
+          return response.text();
+        })
+        .then(msg => {
+          Swal.fire({
+            icon: 'success',
+            title: 'Xóa voucher thành công!',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            width: 250
+          });
+          // Reload lại danh sách voucher
+          fetch('http://localhost:8080/api/voucher')
+            .then(res => res.json())
+            .then(data => setVouchers(data));
+        })
+        .catch(error => {
+          Swal.fire({
+            icon: 'error',
+            title: 'Xóa voucher thất bại',
+            text: error.message || 'Vui lòng thử lại!',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 3000,
+            width: 300
+          });
+        });
+    }
+  });
+};
 
   return (
     <div className="admin-content-page">
@@ -155,7 +238,7 @@ export default function VoucherPage() {
           form={form}
           layout="vertical"
           onFinish={onFinish}
-          initialValues={{ loaiVoucher: 'Giảm giá %', trangThai: 1 }}
+          initialValues={{ loaiVoucher: 'Giảm giá %' }}
         >
           {editingVoucher && (
             <Form.Item name="id" label="ID">
@@ -213,23 +296,16 @@ export default function VoucherPage() {
           >
             <DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" prefix={<CalendarOutlined />} />
           </Form.Item>
-          <Form.Item
+                    <Form.Item
             name="ngayKetThuc"
             label="Ngày Kết Thúc"
             rules={[{ required: true, message: 'Vui lòng chọn Ngày Kết Thúc!' }]}
           >
             <DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" prefix={<CalendarOutlined />} />
           </Form.Item>
-          <Form.Item
-            name="trangThai"
-            label="Trạng Thái"
-            rules={[{ required: true, message: 'Vui lòng chọn Trạng Thái!' }]}
-          >
-            <Select placeholder="Chọn Trạng Thái">
-              <Option value={1}>Đang hoạt động</Option>
-              <Option value={0}>Tạm ngưng</Option>
-            </Select>
-          </Form.Item>
+          
+         
+          
           <Form.Item
             name="donToiThieu"
             label="Đơn Tối Thiểu"

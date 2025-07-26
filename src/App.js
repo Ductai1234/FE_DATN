@@ -14,6 +14,10 @@ import AdminPanel from './admin/AdminPanel';
 import BlogPage from './pages/BlogPage';
 import ContactPage from './pages/ContactPage';
 import Wishlist from './pages/Wishlist';
+import Payment from './pages/Payment';
+import OrderDetail from './pages/OrderDetail';
+import VnpayTestInfo from './pages/VnpayTestInfo';
+import CheckPayment from './pages/CheckPayment';
 import './styles/App.css';
 
 function App() {
@@ -30,10 +34,14 @@ function App() {
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/orders" element={<OrderHistory />} />
+          <Route path="/orders/:id" element={<OrderDetail />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/payment" element={<Payment />} />
+          <Route path="/vnpay-test" element={<VnpayTestInfo />} />
+          <Route path="/check-payment" element={<CheckPayment />} />
         </Route>
         <Route path="/admin-panel/*" element={<AdminPanel />} />
       </Routes>

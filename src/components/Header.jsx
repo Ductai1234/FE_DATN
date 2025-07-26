@@ -1,10 +1,16 @@
-import React from 'react';
-import { Layout, Menu, Input, Button, Badge, Space, Dropdown } from 'antd';
+import React, { useState, useRef, useEffect } from 'react';
+import { Layout, Menu, Input, Button, Badge, Dropdown } from 'antd';
+import './Header.css';
+
 import { Link, useLocation } from 'react-router-dom';
-import { SearchOutlined, ShoppingCartOutlined, UserOutlined, HeartOutlined } from '@ant-design/icons';
+import {
+  SearchOutlined,
+  ShoppingCartOutlined,
+  UserOutlined,
+  HeartOutlined,
+} from '@ant-design/icons';
 
 const { Header: AntHeader } = Layout;
-const { Search } = Input;
 
 const menuItems = [
   { key: 'home', label: <Link to="/home">Trang chủ</Link> },
@@ -13,59 +19,81 @@ const menuItems = [
   { key: 'contact', label: <Link to="/contact">Liên hệ</Link> },
 ];
 
+// Gộp tất cả vào menu user
 const userMenuItems = [
+  { key: 'profile', label: 'Thông tin cá nhân' },
   {
-    key: 'profile',
-    label: 'Thông tin cá nhân',
-  },
-  {
-    key: 'order-history',
+    key: 'orders',
     label: (
-      <span>
-        <Link to="/orders" style={{ color: 'inherit', textDecoration: 'none' }}>Đơn hàng của tôi</Link>
-      </span>
+      <Link to="/orders" style={{ color: 'inherit', textDecoration: 'none' }}>
+        Đơn hàng của tôi
+      </Link>
     ),
   },
   {
     key: 'wishlist',
-    label: 'Sản phẩm yêu thích',
+    label: (
+      <Link to="/wishlist" style={{ color: 'inherit', textDecoration: 'none' }}>
+        <HeartOutlined style={{ marginRight: 8, color: '#ff4d4f' }} />
+        Sản phẩm yêu thích
+      </Link>
+    ),
   },
   {
-    key: 'logout',
-    label: 'Đăng xuất',
+    key: 'cart',
+    label: (
+      <Link
+        to="/cart"
+        style={{
+          color: 'inherit',
+          textDecoration: 'none',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <Badge
+          count={3}
+          size="small"
+          offset={[0, 4]}
+          style={{
+            backgroundColor: '#ff6600',
+            fontWeight: 600,
+            fontSize: 11,
+            boxShadow: '0 0 0 1px #fff',
+          }}
+        >
+          <div className="icon-cart-wrapper">
+            <ShoppingCartOutlined style={{ fontSize: 18, color: '#333' }} />
+          </div>
+        </Badge>
+        Giỏ hàng
+      </Link>
+    ),
   },
+  { key: 'logout', label: 'Đăng xuất' },
 ];
 
 function Header() {
   const location = useLocation();
   const selectedKey = menuItems.find(item => location.pathname.startsWith('/' + item.key))?.key || 'home';
 
+  const [showSearch, setShowSearch] = useState(false);
+  const inputRef = useRef(null);
+
+  // Auto focus khi hiện input
+  useEffect(() => {
+    if (showSearch && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [showSearch]);
+
   return (
-    <AntHeader style={{
-      background: '#f5f5f5',
-      padding: '0 30px',
-      boxShadow: '0 2px 8px rgba(121, 106, 193, 0.96)',
-      position: 'sticky',
-      top: 0,
-      zIndex: 1000,
-      height: '100px',
-      lineHeight: '100px',
-      display: 'flex',
-      alignItems: 'center',
-    }}>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        width: '100%',
-      }}>
+    <AntHeader className="custom-header">
+      <div className="header-container">
         {/* Logo */}
-        <Link to="/home" style={{ marginRight: '10px' }}>
-          <img
-            src="/logo.png"
-            alt="Logo"
-            style={{ height: '100px' }}
-          />
+        <Link to="/home" className="logo-link">
+          <img src="/logo.png" alt="Logo" className="header-logo" />
         </Link>
 
         {/* Menu chính */}
@@ -73,51 +101,36 @@ function Header() {
           mode="horizontal"
           selectedKeys={[selectedKey]}
           items={menuItems}
-          style={{
-            flex: 1,
-            borderBottom: 'none',
-            fontSize: '16px',
-            fontWeight: '500',
-            backgroundColor: 'transparent',
-            height: '100%',
-            lineHeight: '100px',
-          }}
+          className="main-menu"
         />
 
-        {/* Thêm menu thương hiệu */}
-        <div style={{ display: 'flex', gap: '24px', alignItems: 'center', marginLeft: '32px' }}>
-          <a href="/products?brand=Nike" style={{ color: '#222', fontWeight: 700, textDecoration: 'none', fontSize: '18px', transition: 'color 0.2s' }} onMouseOver={e => e.target.style.color = '#1677ff'} onMouseOut={e => e.target.style.color = '#222'}>Nike</a>
-          <a href="/products?brand=Adidas" style={{ color: '#222', fontWeight: 700, textDecoration: 'none', fontSize: '18px', transition: 'color 0.2s' }} onMouseOver={e => e.target.style.color = '#1677ff'} onMouseOut={e => e.target.style.color = '#222'}>Adidas</a>
-          <a href="/products?brand=Puma" style={{ color: '#222', fontWeight: 700, textDecoration: 'none', fontSize: '18px', transition: 'color 0.2s' }} onMouseOver={e => e.target.style.color = '#1677ff'} onMouseOut={e => e.target.style.color = '#222'}>Puma</a>
-        </div>
+        {/* Hành động bên phải */}
+        <div className="header-actions">
+          {/* Toggle Search */}
+          <div className="search-toggle">
+            {showSearch ? (
+              <Input
+                ref={inputRef}
+                placeholder="Tìm kiếm sản phẩm..."
+                prefix={<SearchOutlined />}
+                className="header-search-input"
+                size="large"
+                onBlur={() => setShowSearch(false)}
+              />
+            ) : (
+              <Button
+                type="text"
+                icon={<SearchOutlined style={{ fontSize: '20px' }} />}
+                onClick={() => setShowSearch(true)}
+                size="large"
+                className="search-toggle-btn"
+              />
+            )}
+          </div>
 
-        {/* Phần tìm kiếm và giỏ hàng */}
-        <div style={{ display: 'flex', alignItems: 'center', marginLeft: '10px', height: '100%', gap: '10px' }}>
-          <Search
-            placeholder="Tìm kiếm sản phẩm..."
-            style={{ width: 250 }}
-            enterButton={<SearchOutlined style={{ fontSize: '28px' }} />}
-            size="large"
-          />
-
-          <Link to="/wishlist">
-            <Badge count={5}>
-              <Button type="text" icon={<HeartOutlined style={{ fontSize: '28px' }} />} size="large" />
-            </Badge>
-          </Link>
-
-          <Link to="/cart">
-            <Badge count={3}>
-              <Button type="text" icon={<ShoppingCartOutlined style={{ fontSize: '28px' }} />} size="large" />
-            </Badge>
-          </Link>
-
-          <Dropdown
-            menu={{ items: userMenuItems }}
-            placement="bottomRight"
-            arrow
-          >
-            <Button type="text" icon={<UserOutlined style={{ fontSize: '28px' }} />} size="large" />
+          {/* Dropdown người dùng chứa trái tim + giỏ hàng */}
+          <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" arrow>
+            <Button type="text" icon={<UserOutlined />} size="large" />
           </Dropdown>
         </div>
       </div>

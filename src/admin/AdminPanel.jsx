@@ -18,8 +18,11 @@ import VoucherPage from './VoucherPage';
 import KhachHangPage from './KhachHangPage';
 import ThuocTinhPage from './ThuocTinhPage';
 import DonHangPage from './DonHangPage';
+import OrderDetailPage from './OrderDetailPage';
 import StatisticsPage from './StatisticsPage';
 import BanHangTaiQuayPage from './BanHangTaiQuayPage';
+import KhuyenMaiPage from './KhuyenMaiPage';
+import OrderDetailPOSPage from './OrderDetailPOSPage';
 import '../styles/AdminPanel.css';
 
 const { Header, Sider, Content } = Layout;
@@ -138,7 +141,7 @@ function AdminPanel() {
               height: 64,
             }}
           />
-          <h2 style={{ margin: 0, marginLeft: 16 }}>Bảng điều khiển quản trị</h2>
+          <h2 style={{ margin: 0, marginLeft: 16 }}></h2>
         </Header>
         <Content style={{ margin: '24px 16px', padding: 24, background: '#fff', borderRadius: '8px', boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)', minHeight: '100vh', overflow: 'auto' }}>
           <Routes>
@@ -146,9 +149,12 @@ function AdminPanel() {
             <Route path="products" element={<SanPhamPage />} />
             <Route path="staff" element={<NhanVienPage />} />
             <Route path="vouchers" element={<VoucherPage />} />
+            <Route path="promotions" element={<KhuyenMaiPage />} />
             <Route path="customers" element={<KhachHangPage />} />
             <Route path="attributes/*" element={<ThuocTinhPage />} />
             <Route path="orders" element={<DonHangPage />} />
+            <Route path="orders/:orderId" element={<OrderDetailPage />} />
+            <Route path="pos-orders/:id" element={<OrderDetailPOSPage />} />
             <Route path="statistics" element={<StatisticsPage />} />
             <Route path="banhang" element={<BanHangTaiQuayPage />} />
           </Routes>
