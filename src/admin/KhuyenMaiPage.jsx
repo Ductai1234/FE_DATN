@@ -1,23 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { Table, Button, Modal, Form, Input, Select, DatePicker, InputNumber, Checkbox, Row, Col, message } from "antd";
+import { Table, Button, Modal, Form, Input, Select, DatePicker, InputNumber } from "antd";
 import axios from "axios";
 import moment from "moment";
 import Swal from 'sweetalert2';
+import { useNavigate } from "react-router-dom";
 import "../styles/AdminPanel.css";
 
 const { Option } = Select;
 
 const KhuyenMaiPage = () => {
+  const navigate = useNavigate();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form] = Form.useForm();
-  const [isApplyModalVisible, setIsApplyModalVisible] = useState(false);
-  const [selectedKhuyenMaiId, setSelectedKhuyenMaiId] = useState(null);
-  const [selectedSPCTIds, setSelectedSPCTIds] = useState([]);
-  const [listSPCT, setListSPCT] = useState([]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -104,88 +102,54 @@ const KhuyenMaiPage = () => {
     }
   };
 
-  const handleOpenApplyModal = (record) => {
-    setSelectedKhuyenMaiId(record.id);
-    setIsApplyModalVisible(true);
-    axios.get("http://localhost:8080/api/san-pham-chi-tiet/getAll")
-      .then(res => {
-        setListSPCT(res.data);
-        // Tự động tích các sản phẩm đã áp dụng khuyến mãi này
-        const selectedIds = res.data
-          .filter(spct => spct.idKhuyenMai === record.id || (spct.khuyenMai && spct.khuyenMai.id === record.id))
-          .map(spct => spct.id);
-        setSelectedSPCTIds(selectedIds);
-      })
-      .catch(() => {
-        setListSPCT([]);
-        setSelectedSPCTIds([]);
-      });
+  // Hàm kiểm tra khuyến mãi có thể áp dụng không
+  const canApplyPromotion = (record) => {
+    // Kiểm tra thời gian trước
+    const now = moment();
+    const startDate = moment(record.ngayBatDau);
+    const endDate = moment(record.ngayKetThuc);
+    
+    // Chỉ cho phép áp dụng khi thời gian hiện tại nằm trong khoảng [ngày bắt đầu, ngày kết thúc]
+    return now.isBetween(startDate, endDate, null, '[]');
   };
 
-  const handleApplyKhuyenMai = () => {
-    if (!selectedKhuyenMaiId || selectedSPCTIds.length === 0) {
+  // Hàm lấy thông báo lý do không thể áp dụng
+  const getDisabledReason = (record) => {
+    const now = moment();
+    const startDate = moment(record.ngayBatDau);
+    const endDate = moment(record.ngayKetThuc);
+    
+    if (now.isBefore(startDate)) {
+      const daysUntilStart = startDate.diff(now, 'days');
+      return `Chưa bắt đầu - Còn ${daysUntilStart > 0 ? `${daysUntilStart} ngày` : 'vài giờ'} nữa`;
+    }
+    
+    if (now.isAfter(endDate)) {
+      const daysSinceEnd = now.diff(endDate, 'days');
+      return `Đã hết hạn - ${daysSinceEnd > 0 ? `${daysSinceEnd} ngày trước` : 'vài giờ trước'}`;
+    }
+    
+    return '';
+  };
+
+  const handleOpenApplyPage = (record) => {
+    // Kiểm tra trước khi chuyển trang
+    if (!canApplyPromotion(record)) {
+      const reason = getDisabledReason(record);
       Swal.fire({
         icon: 'warning',
-        title: 'Vui lòng chọn sản phẩm chi tiết!',
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1800,
-        width: 250
+        title: 'Không thể áp dụng khuyến mãi!',
+        text: reason,
+        confirmButtonText: 'Đóng',
+        confirmButtonColor: '#1677ff'
       });
       return;
     }
-    axios.post(`http://localhost:8080/api/khuyen-mai/ap-dung/${selectedKhuyenMaiId}`, selectedSPCTIds)
-      .then(res => {
-        Swal.fire({
-          icon: 'success',
-          title: 'Áp dụng khuyến mãi thành công!',
-          text: `Đã áp dụng cho ${selectedSPCTIds.length} sản phẩm`,
-          toast: true,
-          position: 'top-end',
-          showConfirmButton: false,
-          timer: 2000,
-          width: 300
-        });
-        
-        // Reload lại danh sách sản phẩm chi tiết trong modal
-        axios.get("http://localhost:8080/api/san-pham-chi-tiet/getAll")
-          .then(res => {
-            setListSPCT(res.data);
-            // Cập nhật lại danh sách sản phẩm đã được chọn
-            const selectedIds = res.data
-              .filter(spct => spct.idKhuyenMai === selectedKhuyenMaiId || (spct.khuyenMai && spct.khuyenMai.id === selectedKhuyenMaiId))
-              .map(spct => spct.id);
-            setSelectedSPCTIds(selectedIds);
-          })
-          .catch(() => {
-            setListSPCT([]);
-            setSelectedSPCTIds([]);
-          });
-        
-        // Reload lại danh sách khuyến mãi
-        fetchData();
-        
-        // Đóng modal sau khi áp dụng thành công
-        setTimeout(() => {
-          setIsApplyModalVisible(false);
-          setSelectedSPCTIds([]);
-          setSelectedKhuyenMaiId(null);
-          setListSPCT([]);
-        }, 2000); // Đóng sau 2 giây để user thấy thông báo thành công
-      })
-      .catch(err => {
-        Swal.fire({
-          icon: 'error',
-          title: 'Áp dụng thất bại!',
-          toast: true,
-          position: 'top-end',
-          showConfirmButton: false,
-          timer: 1800,
-          width: 250
-        });
-      });
+    
+    navigate(`/admin-panel/ap-dung-khuyen-mai/${record.id}`);
   };
+
+
 
   const columns = [
     { 
@@ -218,26 +182,53 @@ const KhuyenMaiPage = () => {
       title: 'Trạng thái', 
       dataIndex: 'trangThai', 
       key: 'trangThai',
-      render: (value) =>
-        value === 1 ? (
-          <span style={{ color: 'green' }}>Đang hoạt động</span>
-        ) : (
-          <span style={{ color: 'red' }}>Ngừng hoạt động</span>
-        ),
+      render: (value, record) => {
+        const now = moment();
+        const startDate = moment(record.ngayBatDau);
+        const endDate = moment(record.ngayKetThuc);
+        
+        // Kiểm tra thời gian trước
+        if (now.isBefore(startDate)) {
+          return <span style={{ color: 'orange' }}>Chưa bắt đầu</span>;
+        } else if (now.isAfter(endDate)) {
+          return <span style={{ color: 'red' }}>Đã hết hạn</span>;
+        } else {
+          // Trong thời gian hoạt động
+          if (value === 1) {
+            return <span style={{ color: 'green' }}>Đã áp dụng sản phẩm</span>;
+          } else {
+            return <span style={{ color: 'blue' }}>Chưa áp dụng sản phẩm</span>;
+          }
+        }
+      },
     },
     {
       title: 'Hành động',
       key: 'action',
-      render: (_, record) => (
-        <>
-          <Button type="primary" size="small" onClick={() => handleEdit(record)} style={{ marginRight: 8 }}>
-            Sửa
-          </Button>
-          <Button size="small" onClick={() => handleOpenApplyModal(record)}>
-            Áp dụng cho sản phẩm
-          </Button>
-        </>
-      ),
+      render: (_, record) => {
+        const canApply = canApplyPromotion(record);
+        const disabledReason = getDisabledReason(record);
+        
+        return (
+          <>
+            <Button type="primary" size="small" onClick={() => handleEdit(record)} style={{ marginRight: 8 }}>
+              Sửa
+            </Button>
+            <Button 
+              size="small" 
+              onClick={() => handleOpenApplyPage(record)}
+              disabled={!canApply}
+              title={!canApply ? disabledReason : 'Áp dụng khuyến mãi cho sản phẩm'}
+              style={{
+                opacity: canApply ? 1 : 0.6,
+                cursor: canApply ? 'pointer' : 'not-allowed'
+              }}
+            >
+              Áp dụng cho sản phẩm
+            </Button>
+          </>
+        );
+      },
     },
   ];
 
@@ -352,85 +343,7 @@ const KhuyenMaiPage = () => {
         </Form>
       </Modal>
 
-      <Modal
-        open={isApplyModalVisible}
-        onCancel={() => {
-          setIsApplyModalVisible(false);
-          setSelectedSPCTIds([]);
-          setSelectedKhuyenMaiId(null);
-          setListSPCT([]);
-        }}
-        onOk={handleApplyKhuyenMai}
-        title={
-          <div>
-            <div>Chọn sản phẩm áp dụng khuyến mãi</div>
-            {selectedKhuyenMaiId && data.find(km => km.id === selectedKhuyenMaiId) && (
-              <div style={{ fontSize: 14, color: '#1677ff', fontWeight: 500, marginTop: 4 }}>
-                {data.find(km => km.id === selectedKhuyenMaiId).tenKhuyenMai} - 
-                Giảm {data.find(km => km.id === selectedKhuyenMaiId).giaTri}%
-              </div>
-            )}
-          </div>
-        }
-        okText="Áp dụng"
-        cancelText="Hủy"
-      >
-        <div style={{ marginBottom: 16, padding: 12, backgroundColor: '#f6f8fa', borderRadius: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong>Đã chọn: {selectedSPCTIds.length} sản phẩm</strong>
-          <div>
-            <Button 
-              size="small" 
-              onClick={() => setSelectedSPCTIds(listSPCT.map(spct => spct.id))}
-              style={{ marginRight: 8 }}
-            >
-              Chọn tất cả
-            </Button>
-            <Button 
-              size="small" 
-              onClick={() => setSelectedSPCTIds([])}
-            >
-              Bỏ chọn tất cả
-            </Button>
-          </div>
-        </div>
-        <Checkbox.Group
-          style={{ width: '100%' }}
-          value={selectedSPCTIds}
-          onChange={setSelectedSPCTIds}
-        >
-          <Row>
-            {listSPCT && listSPCT.length > 0 ? listSPCT.map(spct => (
-              <Col span={24} key={spct.id} style={{ marginBottom: 8 }}>
-                <Checkbox value={spct.id} style={{ width: '100%' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    {spct.images && (
-                      <img
-                        src={spct.images ? `http://localhost:8080/images/${spct.images.split(',')[0]}` : '/logo192.png'}
-                        alt={spct.tenSanPham}
-                        style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 4, border: '1px solid #eee', marginRight: 8, background: '#fafafa' }}
-                      />
-                    )}
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 600 }}>{spct.tenSanPham || 'SP'}</div>
-                      <div style={{ fontSize: 13, color: '#555' }}>
-                        Màu: <span style={{ fontWeight: 500 }}>{spct.mauSac || '...'}</span> | Size: <span style={{ fontWeight: 500 }}>{spct.kichThuoc || '...'}</span>
-                      </div>
-                      <div style={{ fontSize: 13, color: '#1677ff', fontWeight: 500 }}>
-                        Giá: {spct.giaBan ? spct.giaBan.toLocaleString('vi-VN') + '₫' : '...'}
-                        {spct.giaBanGiamGia && spct.giaBanGiamGia !== spct.giaBan && (
-                          <span style={{ color: '#ff4d4f', marginLeft: 8 }}>
-                            → {spct.giaBanGiamGia.toLocaleString('vi-VN')}₫
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </Checkbox>
-              </Col>
-            )) : <Col span={24}>Không có sản phẩm chi tiết nào.</Col>}
-          </Row>
-        </Checkbox.Group>
-      </Modal>
+
     </div>
   );
 };

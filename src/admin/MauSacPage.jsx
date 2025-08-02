@@ -181,7 +181,7 @@ export default function MauSacPage() {
             timer: 1500,
             width: 250
           });
-          fetch('http://localhost:8080/api/mau-sac/getAll')
+          fetch('http://localhost:8080/api/mau-sac/getAllFull')
             .then(res => res.json())
             .then(data => setMauSacs(data));
         })

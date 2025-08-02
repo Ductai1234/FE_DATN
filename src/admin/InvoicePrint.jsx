@@ -5,63 +5,82 @@ import html2canvas from 'html2canvas';
 const A4_WIDTH = 595; // pt
 const A4_HEIGHT = 842; // pt
 
-const InvoiceContent = React.forwardRef(({ order }, ref) => (
-  <div ref={ref} id="invoice-content" style={{ width: 595, margin: '0 auto', fontFamily: 'Arial', background: '#fff', padding: 16 }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-      <img src={order.logoUrl} alt="logo.png" style={{ width: 150, height: 90, objectFit: 'cover' }} />
-      <div style={{ textAlign: 'right', fontSize: 16 }}>
-        <b>{order.shopName}</b><br />
-        {order.shopAddress}<br />
-        SĐT: {order.shopPhone}
+const InvoiceContent = React.forwardRef(({ order }, ref) => {
+  // Lấy ngày hiện tại nếu không có order.date
+  const today = new Date();
+  const dateStr = order.date || today.toLocaleDateString('vi-VN');
+  // Fallback logo nếu không có hoặc lỗi
+  const logoUrl = order.logoUrl || '/logo.png';
+  // Tên khách hàng fallback
+  const customerName = (order.customerName && order.customerName.trim()) ? order.customerName : 'Khách vãng lai';
+  // SĐT và địa chỉ cố định theo yêu cầu
+  const phone = '0984184412';
+  const address = 'Mỹ Đình - Nam Từ Liêm - Hà Nội';
+
+  return (
+    <div ref={ref} id="invoice-content" style={{ width: 595, margin: '0 auto', fontFamily: 'Arial', background: '#fff', padding: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <img
+          src={logoUrl}
+          alt="logo.png"
+          style={{ width: 150, height: 90, objectFit: 'cover' }}
+          onError={e => { e.target.onerror = null; e.target.src = '/logo.png'; }}
+        />
+        <div style={{ textAlign: 'right', fontSize: 16 }}>
+          <b>{order.shopName}</b><br />
+          SĐT: {phone}<br />
+          Địa chỉ: {address}<br />
+          {order.shopAddress && <span style={{ display: 'none' }}>{order.shopAddress}</span>}
+          {order.shopPhone && <span style={{ display: 'none' }}>{order.shopPhone}</span>}
+        </div>
+      </div>
+      <h2 style={{ textAlign: 'center', margin: '32px 0 16px 0', color: '#1976d2' }}>HÓA ĐƠN</h2>
+      <div style={{ marginBottom: 8 }}>
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <b>Tên khách hàng:</b> {customerName}
+      </div>
+      <div style={{ textAlign: 'right', fontStyle: 'italic', marginBottom: 12 }}>
+        Ngày mua hàng: {dateStr}
+      </div>
+      <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 16 }}>
+        <thead>
+          <tr>
+            <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Tên sản phẩm</th>
+            <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Màu</th>
+            <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Size</th>
+            <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Số lượng</th>
+            <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Đơn giá (VND)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.items.map((item, idx) => (
+            <tr key={idx}>
+              <td style={{ border: '1px solid #1976d2', padding: 4 }}>{item.productName}</td>
+              <td style={{ border: '1px solid #1976d2', padding: 4, textAlign: 'center' }}>{item.mauSac || '-'}</td>
+              <td style={{ border: '1px solid #1976d2', padding: 4, textAlign: 'center' }}>{item.kichThuoc || '-'}</td>
+              <td style={{ border: '1px solid #1976d2', padding: 4, textAlign: 'center' }}>{item.quantity}</td>
+              <td style={{ border: '1px solid #1976d2', padding: 4, textAlign: 'right' }}>{item.price?.toLocaleString()}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {/* Thay phần tổng kết hóa đơn bằng các dòng rõ ràng */}
+      <div style={{ fontWeight: 'bold', marginBottom: 4 }}>
+        Tổng tiền hàng: {order.totalHang ? order.totalHang.toLocaleString() : order.total?.toLocaleString()} VND
+      </div>
+      <div style={{ fontWeight: 'bold', marginBottom: 4, color: '#388e3c' }}>
+        Tổng tiền giảm giá: -{order.totalGiamGia ? order.totalGiamGia.toLocaleString() : '0'} VND
+      </div>
+      <div style={{ textAlign: 'right', fontWeight: 'bold', marginBottom: 32, fontSize: 18, color: '#e53935' }}>
+        Tổng tiền thanh toán: {order.totalThanhToan ? order.totalThanhToan.toLocaleString() : order.total?.toLocaleString()} VND
+      </div>
+      <div style={{ textAlign: 'center', fontStyle: 'italic', marginTop: 32 }}>
+        Cảm ơn quý khách đã mua hàng!
       </div>
     </div>
-    <h2 style={{ textAlign: 'center', margin: '32px 0 16px 0', color: '#1976d2' }}>HÓA ĐƠN</h2>
-    <div style={{ marginBottom: 8 }}>
-      <b>Thông tin khách hàng</b>
-    </div>
-    <div style={{ marginBottom: 8, color: '#1976d2' }}>
-      {order.customerName}
-    </div>
-    <div style={{ textAlign: 'right', fontStyle: 'italic', marginBottom: 12 }}>
-      Ngày {order.date}
-    </div>
-    <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 16 }}>
-      <thead>
-        <tr>
-          <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Tên sản phẩm</th>
-          <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Màu</th>
-          <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Size</th>
-          <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Số lượng</th>
-          <th style={{ border: '1px solid #1976d2', padding: 4, background: '#1976d2', color: '#fff' }}>Đơn giá (VND)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {order.items.map((item, idx) => (
-          <tr key={idx}>
-            <td style={{ border: '1px solid #1976d2', padding: 4 }}>{item.productName}</td>
-            <td style={{ border: '1px solid #1976d2', padding: 4, textAlign: 'center' }}>{item.mauSac || '-'}</td>
-            <td style={{ border: '1px solid #1976d2', padding: 4, textAlign: 'center' }}>{item.kichThuoc || '-'}</td>
-            <td style={{ border: '1px solid #1976d2', padding: 4, textAlign: 'center' }}>{item.quantity}</td>
-            <td style={{ border: '1px solid #1976d2', padding: 4, textAlign: 'right' }}>{item.price?.toLocaleString()}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-    {/* Thay phần tổng kết hóa đơn bằng các dòng rõ ràng */}
-    <div style={{ fontWeight: 'bold', marginBottom: 4 }}>
-      Tổng tiền hàng: {order.totalHang ? order.totalHang.toLocaleString() : order.total?.toLocaleString()} VND
-    </div>
-    <div style={{ fontWeight: 'bold', marginBottom: 4, color: '#388e3c' }}>
-      Tổng tiền giảm giá: -{order.totalGiamGia ? order.totalGiamGia.toLocaleString() : '0'} VND
-    </div>
-    <div style={{ textAlign: 'right', fontWeight: 'bold', marginBottom: 32, fontSize: 18, color: '#e53935' }}>
-      Tổng tiền thanh toán: {order.totalThanhToan ? order.totalThanhToan.toLocaleString() : order.total?.toLocaleString()} VND
-    </div>
-    <div style={{ textAlign: 'center', fontStyle: 'italic', marginTop: 32 }}>
-      Cảm ơn quý khách đã mua hàng!
-    </div>
-  </div>
-));
+  );
+});
 
 const InvoicePrint = ({ order, onClose, chiTietList = [], spctList = [] }) => {
   const componentRef = useRef();

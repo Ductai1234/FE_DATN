@@ -135,7 +135,7 @@ const Payment = () => {
             ) : (
               cart.map(item => (
                 <div key={item.id} className="gx-payment-order-item">
-                  <img src={item.image ? `/${item.image}` : 'https://via.placeholder.com/80'} alt={item.name} className="gx-payment-order-img" />
+                  <img src={item.image || 'https://via.placeholder.com/80'} alt={item.name} className="gx-payment-order-img" />
                   <div className="gx-payment-order-info">
                     <div className="gx-payment-order-name">{item.name}</div>
                     <div className="gx-payment-order-variant">

@@ -11,6 +11,7 @@ import {
   Modal,
 } from "antd";
 import { useParams, useNavigate } from "react-router-dom";
+import Swal from "sweetalert2";
 import axios from "axios";
 const { Title, Paragraph, Text } = Typography;
 
@@ -33,7 +34,6 @@ function ProductDetail() {
       .then((res) => res.json())
       .then((data) => {
         setVariants(data);
-        console.log("Variants:", data);
         setProduct(data[0]?.sanPham || null);
       })
       .catch(() => message.error("Không lấy được thông tin sản phẩm!"));
@@ -69,18 +69,21 @@ function ProductDetail() {
   // Xử lý khi bấm nút mua/thêm giỏ hàng
   const handleBuy = () => {
     if (stock === 0) {
-      message.warning("Sản phẩm đã hết hàng");
+      Swal.fire({
+        icon: "warning",
+        title: "Thông báo",
+        text: "Sản phẩm đã hết hàng",
+      });
       return;
     }
     // Chuyển sang trang thanh toán với sản phẩm hiện tại
     const payProduct = {
-      key: currentVariant?.id || product?.id || id,
-      id: currentVariant?.id || product?.id || id,
-      name: product?.tenSanPham || product?.name,
-      price: currentVariant?.giaBan || product?.giaBan || product?.price || 0,
+      key: currentVariant?.id || variants[0]?.id || id,
+      id: currentVariant?.id || variants[0]?.id || id,
+      name: currentVariant?.tenSanPham || variants[0]?.tenSanPham,
+      price: currentVariant?.giaBan || variants[0]?.giaBan || 0,
       quantity,
-      image:
-        product?.hinhAnh || product?.img || product?.image || "/unnamed.jpg",
+      image: getProductImage(currentVariant || variants[0]),
       color: selectedColor,
       size: selectedSize,
     };
@@ -93,43 +96,67 @@ function ProductDetail() {
   };
 
   const handleAddToCart = async () => {
-    if (stock === 0) {
-      Modal.warning({
+    if (!selectedColor || !selectedSize) {
+      Swal.fire({
+        icon: "warning",
         title: "Thông báo",
-        content: "Sản phẩm đã hết hàng",
+        text: "Vui lòng chọn đủ màu và size trước khi thêm vào giỏ hàng!",
       });
       return;
     }
-
-    console.log(1);
-    
-    Modal.confirm({
+    if (stock === 0) {
+      Swal.fire({
+        icon: "warning",
+        title: "Thông báo",
+        text: "Sản phẩm đã hết hàng",
+      });
+      return;
+    }
+    Swal.fire({
       title: "Xác nhận",
-      content: "Bạn có chắc muốn thêm sản phẩm này vào giỏ hàng không?",
-      okText: "Đồng ý",
-      cancelText: "Hủy",
-      onOk: () => {
-        console.log(2); // ✅ Sẽ chạy
-        return axios
+      text: "Bạn có chắc muốn thêm sản phẩm này vào giỏ hàng không?",
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: "Đồng ý",
+      cancelButtonText: "Hủy",
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Gọi API thêm vào giỏ hàng
+        axios
           .post("http://localhost:8080/api/gio-hang-chi-tiet/them", {
             idKhachHang: 1,
             idSanPhamChiTiet: currentVariant?.id,
             soLuong: quantity,
           })
           .then(() => {
-            Modal.success({
+            Swal.fire({
+              icon: "success",
               title: "Thành công",
-              content: "Đã thêm vào giỏ hàng!",
+              text: "Đã thêm vào giỏ hàng!",
             });
           })
           .catch(() => {
-            Modal.error({
+            Swal.fire({
+              icon: "error",
               title: "Thất bại",
-              content: "Thêm vào giỏ hàng thất bại!",
+              text: "Thêm vào giỏ hàng thất bại!",
             });
           });
-      },
+      }
     });
+  };
+
+  // Hàm lấy ảnh từ biến thể
+  const getProductImage = (variant) => {
+    let img = variant?.images;
+    if (!img) return '/unnamed.jpg';
+    if (Array.isArray(img)) img = img[0];
+    if (typeof img === 'string' && img.includes(',')) img = img.split(',')[0];
+    img = img.trim();
+    if (!img) return '/unnamed.jpg';
+    if (img.startsWith('http')) return img;
+    if (img.startsWith('/')) return 'http://localhost:8080' + img;
+    return 'http://localhost:8080/images/' + img;
   };
 
 return (
@@ -137,13 +164,8 @@ return (
     <Row gutter={32}>
       <Col span={10}>
           <Image
-            src={
-              product?.hinhAnh ||
-              product?.img ||
-              product?.image ||
-              "/unnamed.jpg"
-            }
-            alt={product?.tenSanPham || product?.name}
+            src={getProductImage(currentVariant || variants[0])}
+            alt={currentVariant?.tenSanPham || variants[0]?.tenSanPham || 'Sản phẩm'}
             onError={(e) => {
               e.target.onerror = null;
               e.target.src = "/unnamed.jpg";

@@ -139,7 +139,13 @@ const BanHangTaiQuayPage = () => {
         const res = await fetch('http://localhost:8080/api/san-pham-chi-tiet/getAll');
         if (!res.ok) throw new Error('Lỗi khi lấy dữ liệu sản phẩm');
         const data = await res.json();
-        setProducts(Array.isArray(data) ? data : []);
+        // Sử dụng trường giaBanSauGiam từ backend
+        const productsWithPromo = data.map((product) => ({
+          ...product,
+          giaBanGiamGia: product.giaBanSauGiam // Map từ giaBanSauGiam sang giaBanGiamGia để tương thích với code hiện tại
+        }));
+        console.log('Dữ liệu sản phẩm từ API:', productsWithPromo[0]);
+        setProducts(Array.isArray(productsWithPromo) ? productsWithPromo : []);
       } catch (err) {
         setError(err.message || 'Lỗi không xác định');
       } finally {
@@ -164,7 +170,8 @@ const BanHangTaiQuayPage = () => {
           tenSanPham: prod?.tenSanPham || '',
           mauSac: prod?.mauSac || '',
           kichThuoc: prod?.kichThuoc || '',
-          giaBan: item.gia,
+          giaBan: prod?.giaBan || item.gia, // Lấy giá gốc từ sản phẩm
+          giaBanGiamGia: prod?.giaBanSauGiam || null, // Lấy giá khuyến mãi từ sản phẩm
           quantity: item.soLuong,
         };
       });
@@ -188,7 +195,12 @@ const BanHangTaiQuayPage = () => {
       const res = await fetch('http://localhost:8080/api/san-pham-chi-tiet/getAll');
       if (!res.ok) throw new Error('Lỗi khi lấy dữ liệu sản phẩm');
       const data = await res.json();
-      setProducts(Array.isArray(data) ? data : []);
+      // Sử dụng trường giaBanSauGiam từ backend
+      const productsWithPromo = data.map((product) => ({
+        ...product,
+        giaBanGiamGia: product.giaBanSauGiam // Map từ giaBanSauGiam sang giaBanGiamGia để tương thích với code hiện tại
+      }));
+      setProducts(Array.isArray(productsWithPromo) ? productsWithPromo : []);
     } catch (err) {
       setError(err.message || 'Lỗi không xác định');
     } finally {
@@ -222,8 +234,8 @@ const BanHangTaiQuayPage = () => {
         idDonHang: orderId,
         idSanPhamChiTiet: selectedProduct.id,
         soLuong: qty,
-        gia: selectedProduct.giaBan,
-        thanhTien: selectedProduct.giaBan * qty,
+        gia: selectedProduct.giaBanGiamGia || selectedProduct.giaBan, // Sử dụng giá khuyến mãi hoặc giá gốc
+        thanhTien: (selectedProduct.giaBanGiamGia || selectedProduct.giaBan) * qty,
       };
       const res = await fetch('http://localhost:8080/api/donhangchitiet/create', {
         method: 'POST',
@@ -285,7 +297,7 @@ const BanHangTaiQuayPage = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           soLuong: editQty,
-          thanhTien: item.giaBan * editQty,
+          thanhTien: (item.giaBanGiamGia && item.giaBanGiamGia < item.giaBan ? item.giaBanGiamGia : item.giaBan) * editQty,
         }),
       });
       if (!res.ok) {
@@ -349,11 +361,19 @@ const BanHangTaiQuayPage = () => {
   };
 
   // Tính tổng tiền
-  const total = cart.reduce((sum, item) => sum + item.giaBan * item.quantity, 0);
-  const totalHang = cart.reduce((sum, item) => sum + item.giaBan * item.quantity, 0);
+  const total = cart.reduce((sum, item) => {
+    const giaBan = item.giaBanGiamGia && item.giaBanGiamGia < item.giaBan ? item.giaBanGiamGia : item.giaBan;
+    return sum + giaBan * item.quantity;
+  }, 0);
+  const totalHang = cart.reduce((sum, item) => {
+    const giaBan = item.giaBanGiamGia && item.giaBanGiamGia < item.giaBan ? item.giaBanGiamGia : item.giaBan;
+    return sum + giaBan * item.quantity;
+  }, 0);
   const totalGiamGia = cart.reduce((sum, item) => {
-    const giam = (item.giaBan - (item.giaBanGiamGia ?? item.giaBan)) * item.quantity;
-    return sum + (giam > 0 ? giam : 0);
+    if (item.giaBanGiamGia && item.giaBanGiamGia < item.giaBan) {
+      return sum + (item.giaBan - item.giaBanGiamGia) * item.quantity;
+    }
+    return sum;
   }, 0);
   const totalThanhToan = totalHang - totalGiamGia;
 
@@ -647,6 +667,13 @@ const BanHangTaiQuayPage = () => {
         setCustomerEmail('');
         setCustomerPhone('');
       }
+      
+      // Cập nhật orderInfo với thông tin khách hàng
+      const orderDataWithCustomer = {
+        ...data,
+        customerName: kh ? kh.tenKhachHang : null
+      };
+      setOrderInfo(orderDataWithCustomer);
     } catch (err) {
       setOrderTotal(0);
       setOrderDiscount(0);
@@ -724,7 +751,15 @@ const BanHangTaiQuayPage = () => {
       const orderData = await orderRes.json();
       const chiTietData = await chiTietRes.json();
       const spctData = await spctRes.json();
-      setOrderInfo(orderData);
+      
+      // Thêm thông tin khách hàng vào orderData
+      const khachHang = customers.find(c => c.id === Number(orderData.idkhachHang));
+      const orderDataWithCustomer = {
+        ...orderData,
+        customerName: khachHang ? khachHang.tenKhachHang : null
+      };
+      
+      setOrderInfo(orderDataWithCustomer);
       setChiTietList(chiTietData);
       setSpctList(spctData);
       setShowInvoice(true);
@@ -888,9 +923,30 @@ const BanHangTaiQuayPage = () => {
                         <TableCell>{item.tenSanPham}</TableCell>
                         <TableCell>{item.mauSac}</TableCell>
                         <TableCell>{item.kichThuoc}</TableCell>
-                        <TableCell>{item.giaBan?.toLocaleString()}</TableCell>
+                        <TableCell>
+                          {item.giaBanGiamGia && item.giaBanGiamGia < item.giaBan ? (
+                            <div>
+                              <div style={{ textDecoration: 'line-through', color: '#999', fontSize: '12px' }}>
+                                {item.giaBan?.toLocaleString()} đ
+                              </div>
+                              <div style={{ color: '#e74c3c', fontWeight: 'bold' }}>
+                                {item.giaBanGiamGia?.toLocaleString()} đ
+                              </div>
+                            </div>
+                          ) : (
+                            <div>{item.giaBan?.toLocaleString()} đ</div>
+                          )}
+                        </TableCell>
                         <TableCell>{item.quantity}</TableCell>
-                        <TableCell>{(item.giaBan * item.quantity).toLocaleString()}</TableCell>
+                        <TableCell>
+                          {item.giaBanGiamGia && item.giaBanGiamGia < item.giaBan ? (
+                            <div style={{ color: '#e74c3c', fontWeight: 'bold' }}>
+                              {(item.giaBanGiamGia * item.quantity).toLocaleString()} đ
+                            </div>
+                          ) : (
+                            <div>{(item.giaBan * item.quantity).toLocaleString()} đ</div>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <Button variant="outlined" color="primary" size="small" className="bhtq-cart-action-btn" onClick={() => handleShowEditModal(idx)}>Sửa</Button>
                           <Button variant="contained" color="error" size="small" className="bhtq-cart-action-btn" onClick={() => handleRemoveFromCart(idx)}>Xóa</Button>
@@ -1273,18 +1329,32 @@ const BanHangTaiQuayPage = () => {
               <TableBody>
                 {filteredProducts.map(product => (
                   <TableRow key={product.id}>
-                    <Avatar
-                      src={product.images ? `http://localhost:8080/images/${product.images.split(',')[0]}` : '/logo192.png'}
-                      alt={product.tenSanPham}
-                      variant="rounded"
-                      sx={{ width: 100, height: 80 }} // <-- chỉnh kích thước tại đây
-                    />
-
+                    <TableCell>
+                      <Avatar
+                        src={product.images ? `http://localhost:8080/images/${product.images.split(',')[0]}` : '/logo192.png'}
+                        alt={product.tenSanPham}
+                        variant="rounded"
+                        sx={{ width: 100, height: 80 }}
+                      />
+                    </TableCell>
                     <TableCell>{product.tenSanPham}</TableCell>
                     <TableCell>{product.mauSac}</TableCell>
                     <TableCell>{product.kichThuoc}</TableCell>
                     <TableCell>{product.soLuong}</TableCell>
-                    <TableCell>{product.giaBan?.toLocaleString()} đ</TableCell>
+                    <TableCell>
+                      {product.giaBanGiamGia && product.giaBanGiamGia < product.giaBan ? (
+                        <div>
+                          <div style={{ textDecoration: 'line-through', color: '#999', fontSize: '12px' }}>
+                            {product.giaBan?.toLocaleString()} đ
+                          </div>
+                          <div style={{ color: '#e74c3c', fontWeight: 'bold' }}>
+                            {product.giaBanGiamGia?.toLocaleString()} đ
+                          </div>
+                        </div>
+                      ) : (
+                        <div>{product.giaBan?.toLocaleString()} đ</div>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <Button
                         variant="contained"

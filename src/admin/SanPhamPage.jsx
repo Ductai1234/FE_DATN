@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import Swal from 'sweetalert2';
 import axios from "axios";
 import {
@@ -77,22 +78,9 @@ const SanPhamPage = () => {
   const [editForm, setEditForm] = useState({});
   const [editId, setEditId] = useState(null);
 
-  // State cho sản phẩm chi tiết
-  const [showChiTietModal, setShowChiTietModal] = useState(false);
-  const [chiTietProduct, setChiTietProduct] = useState(null);
-  const [chiTietList, setChiTietList] = useState([]);
-  const [loadingChiTiet, setLoadingChiTiet] = useState(false);
 
-  const [lastAddedProductId, setLastAddedProductId] = useState(null);
-  const [mauSacs, setMauSacs] = useState([]);
-  const [kichThuocs, setKichThuocs] = useState([]);
-  const [spctForm, setSpctForm] = useState({
-    idMauSac: "",
-    idKichThuoc: "",
-    giaBan: "",
-    soLuong: ""
-  });
-  const [spctList, setSpctList] = useState([]);
+
+
 
   const [uploadingEditImage, setUploadingEditImage] = useState(false);
 
@@ -100,9 +88,8 @@ const SanPhamPage = () => {
   const [addNameError, setAddNameError] = useState("");
   const [editNameError, setEditNameError] = useState("");
 
-  // State cho sửa biến thể
-  const [editSpct, setEditSpct] = useState(null);
-  const [showEditSpctModal, setShowEditSpctModal] = useState(false);
+
+
 
   // Lấy danh sách sản phẩm
   // Lấy danh mục
@@ -143,31 +130,7 @@ const SanPhamPage = () => {
       .catch(() => setOrigins([]));
   }, []);
 
-  // Bỏ filteredProducts, chỉ dùng products từ API
 
-  // Lấy màu sắc
-  useEffect(() => {
-    fetch("http://localhost:8080/api/mau-sac/getAll")
-      .then(res => res.json())
-      .then(data => setMauSacs(data))
-      .catch(() => setMauSacs([]));
-  }, []);
-  // Lấy kích thước
-  useEffect(() => {
-    fetch("http://localhost:8080/api/kich-thuoc/getAllFull")
-      .then(res => res.json())
-      .then(data => setKichThuocs(data))
-      .catch(() => setKichThuocs([]));
-  }, []);
-  // Lấy danh sách sản phẩm chi tiết khi có lastAddedProductId
-  useEffect(() => {
-    if (lastAddedProductId) {
-      fetch(`http://localhost:8080/api/san-pham-chi-tiet/${lastAddedProductId}`)
-        .then(res => res.json())
-        .then(data => setSpctList(Array.isArray(data) ? data : [data]))
-        .catch(() => setSpctList([]));
-    }
-  }, [lastAddedProductId]);
 
   // Xử lý thêm sản phẩm
   const handleAddProduct = async (e) => {
@@ -214,21 +177,8 @@ const SanPhamPage = () => {
         trangThai: 1,
         imanges: ""
       });
-      // Sau khi thêm sản phẩm, chuyển đến trang cuối cùng
-      const resPage = await fetch(`http://localhost:8080/api/san-pham/phan-trang?page=0&size=${size}`);
-      const dataPage = await resPage.json();
-      setTotalPages(dataPage.totalPages);
-      setPage(dataPage.totalPages - 1);
-      Swal.fire({
-        icon: 'success',
-        title: 'Thêm sản phẩm thành công',
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1500,
-        width: 250
-      });
-      setLastAddedProductId(res.data.id || null);
+      // Chuyển hướng sang trang chi tiết sản phẩm vừa tạo
+      navigate(`/admin-panel/products/${res.data.id}`);
     } catch (err) {
       if (err.response && err.response.data) {
         const msg = typeof err.response.data === 'string'
@@ -251,68 +201,7 @@ const SanPhamPage = () => {
     setLoading(false);
   };
 
-  const handleAddSpct = async (e) => {
-    e.preventDefault();
-    // Kiểm tra trùng ở FE (UX tốt hơn)
-    const isDuplicate = spctList.some(
-      (ct) =>
-        String(ct.mauSac?.id || ct.idMauSac) === String(spctForm.idMauSac) &&
-        String(ct.kichThuoc?.id || ct.idKichThuoc) === String(spctForm.idKichThuoc)
-    );
-    if (isDuplicate) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Biến thể này đã tồn tại!',
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1500,
-        width: 250
-      });
-      return;
-    }
-    // Gửi lên BE
-    try {
-      await axios.post(
-        `http://localhost:8080/api/san-pham-chi-tiet/them/${lastAddedProductId || (spctProduct && spctProduct.id)}`,
-        {
-          idKichThuoc: spctForm.idKichThuoc,
-          idMauSac: spctForm.idMauSac,
-          soLuong: Number(spctForm.soLuong),
-          giaBan: Number(spctForm.giaBan),
-        }
-      );
-      setSpctForm({ idMauSac: '', idKichThuoc: '', giaBan: '', soLuong: '' });
-      // Reload lại danh sách biến thể
-      fetch(`http://localhost:8080/api/san-pham-chi-tiet/${lastAddedProductId || (spctProduct && spctProduct.id)}`)
-        .then(res => res.json())
-        .then(data => setSpctList(Array.isArray(data) ? data : [data]))
-        .catch(() => setSpctList([]));
-      Swal.fire({
-        icon: 'success',
-        title: 'Thêm biến thể thành công',
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1500,
-        width: 250
-      });
-      closeChiTietModal();
-    } catch (err) {
-      // Xử lý lỗi trả về từ BE (trùng biến thể hoặc lỗi khác)
-      const msg = err.response?.data || err.message || 'Có lỗi xảy ra!';
-      Swal.fire({
-        icon: 'error',
-        title: 'Thêm biến thể thất bại!',
-        text: msg,
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1800,
-        width: 250
-      });
-    }
-  };
+
 
   // Xử lý sửa sản phẩm
   const openEditModal = (product) => {
@@ -389,61 +278,17 @@ const SanPhamPage = () => {
     setLoading(false);
   };
 
-  const [filterMauSac, setFilterMauSac] = useState('');
-  const [filterKichThuoc, setFilterKichThuoc] = useState('');
-  const [filterTrangThai, setFilterTrangThai] = useState('');
 
-  // Hàm lấy danh sách biến thể theo filter
-  const fetchChiTietList = (productId, mauSacId, kichThuocId, trangThai) => {
-    const params = [];
-    if (mauSacId) params.push(`mauSacId=${mauSacId}`);
-    if (kichThuocId) params.push(`kichThuocId=${kichThuocId}`);
-    if (trangThai !== '') params.push(`trangThai=${trangThai}`);
-    const query = params.length > 0 ? `&${params.join('&')}` : '';
-    setLoadingChiTiet(true);
-    axios
-      .get(`http://localhost:8080/api/san-pham-chi-tiet/bo-loc?sanPhamId=${productId}${query}`)
-      .then((res) => setChiTietList(Array.isArray(res.data) ? res.data : [res.data]))
-      .catch(() => setChiTietList([]))
-      .finally(() => setLoadingChiTiet(false));
-  };
 
-  const openChiTietModal = (product) => {
-    setChiTietProduct(product);
-    setShowChiTietModal(true);
-    fetchChiTietList(product.id, filterMauSac, filterKichThuoc, filterTrangThai);
-  };
-  const closeChiTietModal = () => {
-    setShowChiTietModal(false);
-    setChiTietProduct(null);
-    setChiTietList([]);
-    setFilterMauSac('');
-    setFilterKichThuoc('');
-    setFilterTrangThai('');
-  };
 
-  const [khuyenMais, setKhuyenMais] = useState([]);
+
+
 
   
 
-  const [showSpctModal, setShowSpctModal] = useState(false);
-  const [spctProduct, setSpctProduct] = useState(null); // Sản phẩm đang thêm biến thể
 
-  const openSpctModal = (product) => {
-    setSpctProduct(product);
-    setShowSpctModal(true);
-    setSpctForm({ idMauSac: "", idKichThuoc: "", giaBan: "", soLuong: "" });
-    // Lấy danh sách biến thể
-    fetch(`http://localhost:8080/api/san-pham-chi-tiet/${product.id}`)
-      .then(res => res.json())
-      .then(data => setSpctList(Array.isArray(data) ? data : [data]))
-      .catch(() => setSpctList([]));
-  };
-  const closeSpctModal = () => {
-    setShowSpctModal(false);
-    setSpctProduct(null);
-    setSpctList([]);
-  };
+
+
 
   // Hàm upload ảnh cho form sửa
   const handleEditImageUpload = async (e) => {
@@ -469,75 +314,9 @@ const SanPhamPage = () => {
     setUploadingEditImage(false);
   };
 
-  const openEditSpctModal = (spct) => {
-    setEditSpct({ ...spct });
-    setShowEditSpctModal(true);
-  };
-  const closeEditSpctModal = () => {
-    setEditSpct(null);
-    setShowEditSpctModal(false);
-  };
 
-  const handleEditSpct = async (e) => {
-    e.preventDefault();
-    // Kiểm tra trùng ở FE (trừ chính biến thể đang sửa)
-    const isDuplicate = spctList.some(
-      (ct) =>
-        ct.id !== editSpct.id &&
-        String(ct.mauSac?.id || ct.idMauSac) === String(editSpct.mauSac?.id || editSpct.idMauSac) &&
-        String(ct.kichThuoc?.id || ct.idKichThuoc) === String(editSpct.kichThuoc?.id || editSpct.idKichThuoc)
-    );
-    if (isDuplicate) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Biến thể này đã tồn tại!',
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1500,
-        width: 250
-      });
-      return;
-    }
-    // Gửi lên BE
-    try {
-      await axios.put(
-        `http://localhost:8080/api/san-pham-chi-tiet/sua/${editSpct.id}`,
-        {
-          giaBan: editSpct.giaBan,
-          soLuong: editSpct.soLuong,
-          idMauSac: editSpct.mauSac?.id || editSpct.idMauSac,
-          idKichThuoc: editSpct.kichThuoc?.id || editSpct.idKichThuoc,
-        }
-      );
-      Swal.fire({
-        icon: 'success',
-        title: 'Cập nhật biến thể thành công',
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1500,
-        width: 250
-      });
-      closeEditSpctModal();
-      // Reload lại danh sách chi tiết
-      if (chiTietProduct) {
-        fetchChiTietList(chiTietProduct.id, filterMauSac, filterKichThuoc, filterTrangThai);
-      }
-    } catch (err) {
-      const msg = err.response?.data || err.message || 'Có lỗi xảy ra!';
-      Swal.fire({
-        icon: 'error',
-        title: 'Cập nhật thất bại',
-        text: msg,
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1800,
-        width: 250
-      });
-    }
-  };
+
+
 
   const handleSoftDeleteProduct = async (id) => {
     try {
@@ -652,45 +431,9 @@ const SanPhamPage = () => {
   };
 
   // Thêm hàm xử lý đổi trạng thái biến thể sản phẩm
-  const handleChangeTrangThaiSpct = async (spct) => {
-    // Xác nhận trước khi đổi trạng thái
-    const result = await Swal.fire({
-      title: spct.trangThai === 1
-        ? 'Bạn có chắc chắn muốn ngừng bán biến thể này?'
-        : 'Bạn có chắc chắn muốn tiếp tục bán biến thể này?',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Có',
-      cancelButtonText: 'Không',
-    });
-    if (!result.isConfirmed) return;
 
-    try {
-      if (spct.trangThai === 1) {
-        // Đang bán -> Ngừng bán
-        await axios.put(`http://localhost:8080/api/san-pham-chi-tiet/xoa/${spct.id}`);
-      } else {
-        // Ngừng bán -> Đang bán
-        await axios.put(`http://localhost:8080/api/san-pham-chi-tiet/khoi-phuc/${spct.id}`);
-      }
-      // Reload lại danh sách chi tiết
-      if (chiTietProduct) {
-        fetchChiTietList(chiTietProduct.id, filterMauSac, filterKichThuoc, filterTrangThai);
-      }
-      // Thông báo thành công
-      Swal.fire({
-        icon: 'success',
-        title: 'Cập nhật trạng thái thành công!',
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1500,
-        width: 250
-      });
-    } catch (error) {
-      Swal.fire('Lỗi', 'Không thể cập nhật trạng thái biến thể', 'error');
-    }
-  };
+
+  const navigate = useNavigate();
 
   return (
     
@@ -1163,68 +906,7 @@ const SanPhamPage = () => {
         </div>
       )}
 
-      {/* Sau khi thêm sản phẩm chi tiết thành công, tự động đóng modal chi tiết sản phẩm (gọi closeChiTietModal). */}
-      {lastAddedProductId && (
-        <div style={{ position: 'relative', margin: "32px 0", padding: 16, background: "#f8f9fa", borderRadius: 8 }}>
-          <button
-            style={{
-              position: 'absolute',
-              top: 8,
-              right: 8,
-              background: 'transparent',
-              color: '#888',
-              border: 'none',
-              fontSize: 24,
-              fontWeight: 'bold',
-              cursor: 'pointer',
-              zIndex: 3
-            }}
-            onClick={() => setLastAddedProductId(null)}
-            aria-label="Đóng"
-          >×</button>
-          <h3>Thêm sản phẩm chi tiết cho sản phẩm vừa tạo</h3>
-          <form onSubmit={handleAddSpct} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-            <select required value={spctForm.idMauSac} onChange={e => setSpctForm(f => ({ ...f, idMauSac: e.target.value }))}>
-              <option value="">Chọn màu sắc</option>
-              {mauSacs.map(ms => <option key={ms.id} value={ms.id}>{ms.tenMauSac}</option>)}
-            </select>
-            <select required value={spctForm.idKichThuoc} onChange={e => setSpctForm(f => ({ ...f, idKichThuoc: e.target.value }))}>
-              <option value="">Chọn kích thước</option>
-              {kichThuocs.map(kt => <option key={kt.id} value={kt.id}>{kt.tenKichThuoc}</option>)}
-            </select>
-            <input type="number" required placeholder="Giá bán" value={spctForm.giaBan} onChange={e => setSpctForm(f => ({ ...f, giaBan: e.target.value }))} />
-            <input type="number" required placeholder="Số lượng" value={spctForm.soLuong} onChange={e => setSpctForm(f => ({ ...f, soLuong: e.target.value }))} />
-            <button type="submit" style={{ background: "#1976d2", color: "#fff", border: "none", borderRadius: 6, padding: "8px 18px", fontWeight: 600, fontSize: 15 }}>Thêm biến thể</button>
-          </form>
-          <h4 style={{ marginTop: 24 }}>Danh sách sản phẩm chi tiết đã thêm</h4>
-          <table className="cart-table" style={{ minWidth: 600, background: "#fff" }}>
-            <thead>
-              <tr>
-                <th>Màu sắc</th>
-                <th>Kích thước</th>
-                <th>Giá bán</th>
-                <th>Giá bán sau giảm</th>
-                <th>Số lượng</th>
-              </tr>
-            </thead>
-            <tbody>
-              {spctList.length === 0 ? (
-                <tr><td colSpan={5}>Chưa có biến thể nào</td></tr>
-              ) : (
-                spctList.map(ct => (
-                  <tr key={ct.id}>
-                    <td>{ct.mauSac?.tenMauSac || '-'}</td>
-                    <td>{ct.kichThuoc?.tenKichThuoc || '-'}</td>
-                    <td>{ct.giaBan?.toLocaleString() || '-'}</td>
-                    <td>{ct.giaBanGiamGia ? ct.giaBanGiamGia.toLocaleString() : '-'}</td>
-                    <td>{ct.soLuong ?? '-'}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+
 
       {/* Chọn số dòng/trang */}
       <div style={{ margin: '16px 0' }}>
@@ -1327,7 +1009,7 @@ const SanPhamPage = () => {
                       Xóa
                     </button> */}
                     <button
-                      onClick={() => openChiTietModal(product)}
+                      onClick={() => navigate(`/admin-panel/products/${product.id}`)}
                       style={{
                         background: "#1976d2",
                         color: "#fff",
@@ -1372,254 +1054,9 @@ const SanPhamPage = () => {
         <button disabled={page === totalPages - 1} onClick={() => setPage(page + 1)}>Sau</button>
       </div>
 
-      {/* Modal thêm biến thể sản phẩm */}
-      {showSpctModal && spctProduct && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <h3>Thêm biến thể cho: {spctProduct.tenSanPham}</h3>
-            <form onSubmit={handleAddSpct} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-              <select required value={spctForm.idMauSac} onChange={e => setSpctForm(f => ({ ...f, idMauSac: e.target.value }))}>
-                <option value="">Chọn màu sắc</option>
-                {mauSacs.map(ms => <option key={ms.id} value={ms.id}>{ms.tenMauSac}</option>)}
-              </select>
-              <select required value={spctForm.idKichThuoc} onChange={e => setSpctForm(f => ({ ...f, idKichThuoc: e.target.value }))}>
-                <option value="">Chọn kích thước</option>
-                {kichThuocs.map(kt => <option key={kt.id} value={kt.id}>{kt.tenKichThuoc}</option>)}
-              </select>
-              <input type="number" required placeholder="Giá bán" value={spctForm.giaBan} onChange={e => setSpctForm(f => ({ ...f, giaBan: e.target.value }))} />
-              <input type="number" required placeholder="Số lượng" value={spctForm.soLuong} onChange={e => setSpctForm(f => ({ ...f, soLuong: e.target.value }))} />
-              <button type="submit" style={{ background: "#1976d2", color: "#fff", border: "none", borderRadius: 6, padding: "8px 18px", fontWeight: 600, fontSize: 15 }}>Thêm biến thể</button>
-              <button type="button" onClick={closeSpctModal} style={{ background: "#e53935", color: "#fff", border: "none", borderRadius: 6, padding: "8px 18px", fontWeight: 600, fontSize: 15 }}>Đóng</button>
-            </form>
-            <h4 style={{ marginTop: 24 }}>Danh sách biến thể đã thêm</h4>
-            <table className="cart-table" style={{ minWidth: 600, background: "#fff" }}>
-              <thead>
-                <tr>
-                  <th>Màu sắc</th>
-                  <th>Kích thước</th>
-                  <th>Giá bán</th>
-                  <th>Giá bán sau giảm</th>
-                  <th>Số lượng</th>
-                  <th>Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {spctList.length === 0 ? (
-                  <tr><td colSpan={6}>Chưa có biến thể nào</td></tr>
-                ) : (
-                  spctList.map(ct => (
-                    <tr key={ct.id}>
-                      <td>{ct.mauSac?.tenMauSac || '-'}</td>
-                      <td>{ct.kichThuoc?.tenKichThuoc || '-'}</td>
-                      <td>{ct.giaBan?.toLocaleString() || '-'}</td>
-                      <td>{ct.giaBanGiamGia ? ct.giaBanGiamGia.toLocaleString() : '-'}</td>
-                      <td>{ct.soLuong ?? '-'}</td>
-                      <td>
-                        <span style={{ color: ct.trangThai === 1 ? '#43a047' : '#e53935', fontWeight: 600 }}>
-                          {ct.trangThai === 1 ? 'Đang bán' : 'Ngừng bán'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
-      {/* Modal chi tiết sản phẩm */}
-      {showChiTietModal && chiTietProduct && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ minWidth: 950, padding: 32, position: 'relative' }}>
-            
-            {/* Bộ lọc biến thể */}
-            <div style={{ display: 'flex', gap: 12, marginBottom: 16, alignItems: 'center' }}>
-              <select value={filterMauSac} onChange={e => { setFilterMauSac(e.target.value); fetchChiTietList(chiTietProduct.id, e.target.value, filterKichThuoc, filterTrangThai); }}>
-                <option value="">Tất cả màu sắc</option>
-                {mauSacs.map(ms => <option key={ms.id} value={ms.id}>{ms.tenMauSac}</option>)}
-              </select>
-              <select value={filterKichThuoc} onChange={e => { setFilterKichThuoc(e.target.value); fetchChiTietList(chiTietProduct.id, filterMauSac, e.target.value, filterTrangThai); }}>
-                <option value="">Tất cả kích thước</option>
-                {kichThuocs.map(kt => <option key={kt.id} value={kt.id}>{kt.tenKichThuoc}</option>)}
-              </select>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#f6f8fa', borderRadius: 8, padding: '4px 16px', height: 40 }}>
-                <label style={{ fontWeight: 500, marginRight: 8 }}>Trạng thái:</label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <input type="radio" name="filterTrangThai" value="" checked={filterTrangThai === ''} onChange={e => { setFilterTrangThai(''); fetchChiTietList(chiTietProduct.id, filterMauSac, filterKichThuoc, ''); }} /> Tất cả
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <input type="radio" name="filterTrangThai" value="1" checked={filterTrangThai === '1'} onChange={e => { setFilterTrangThai('1'); fetchChiTietList(chiTietProduct.id, filterMauSac, filterKichThuoc, '1'); }} /> Đang bán
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <input type="radio" name="filterTrangThai" value="0" checked={filterTrangThai === '0'} onChange={e => { setFilterTrangThai('0'); fetchChiTietList(chiTietProduct.id, filterMauSac, filterKichThuoc, '0'); }} /> Ngừng bán
-                </label>
-              </div>
-            </div>
-            {/* Nhóm hai nút vào một div để tránh bị đè lên nhau */}
-            <div
-              style={{
-                position: 'absolute',
-                top: 16,
-                right: 16,
-                display: 'flex',
-                gap: 8,
-                zIndex: 2
-              }}
-            >
-              <button
-                style={{
-                  background: '#ff9800',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 4,
-                  padding: '8px 16px',
-                  fontWeight: 600,
-                  fontSize: 15,
-                  cursor: 'pointer'
-                }}
-                onClick={() => {
-                  closeChiTietModal();
-                  openSpctModal(chiTietProduct);
-                }}
-              >
-                Thêm biến thể
-              </button>
-            </div>
-            <h3>Danh sách sản phẩm chi tiết của: {chiTietProduct.tenSanPham}</h3>
-            {loadingChiTiet ? (
-              <div>Đang tải...</div>
-            ) : (
-              <table className="cart-table" style={{ minWidth: 600, background: "#fff" }}>
-                <thead>
-                  <tr>
-                    <th>Màu sắc</th>
-                    <th>Kích thước</th>
-                    <th>Giá bán</th>
-                    <th>Giá bán sau giảm</th>
-                    <th>Số lượng</th>
-                    <th>Trạng thái</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {chiTietList.length === 0 ? (
-                    <tr>
-                      <td colSpan={7}>Chưa có biến thể nào</td>
-                    </tr>
-                  ) : (
-                    chiTietList.map((ct) => (
-                      <tr key={ct.id}>
-                        <td>{ct.mauSac?.tenMauSac || "-"}</td>
-                        <td>{ct.kichThuoc?.tenKichThuoc || "-"}</td>
-                        <td>{ct.giaBan?.toLocaleString() || "-"}</td>
-                        <td>{ct.giaBanGiamGia ? ct.giaBanGiamGia.toLocaleString() : '-'}</td>
-                        <td>{ct.soLuong ?? "-"}</td>
-                        <td>
-                          <Switch
-                            checked={ct.trangThai === 1}
-                            checkedChildren=""
-                            unCheckedChildren=""
-                            style={{ backgroundColor: ct.trangThai === 1 ? '#43a047' : '#e53935' }}
-                            onChange={() => handleChangeTrangThaiSpct(ct)}
-                          />
-                        </td>
-                        <td>
-                          <button onClick={() => openEditSpctModal(ct)} style={{ background: "#43a047", color: "#fff", border: "none", borderRadius: 4, padding: "4px 10px", cursor: "pointer", opacity: 0.8 }}>Sửa</button>
-                          <button
-                            onClick={async () => {
-                              const result = await Swal.fire({
-                                title: 'Bạn có chắc chắn muốn xóa vĩnh viễn biến thể này?',
-                                icon: 'warning',
-                                showCancelButton: true,
-                                confirmButtonText: 'Xóa',
-                                cancelButtonText: 'Hủy',
-                              });
-                              if (!result.isConfirmed) return;
-                              try {
-                                await axios.delete(`http://localhost:8080/api/san-pham-chi-tiet/${ct.id}`);
-                                if (chiTietProduct) {
-                                  fetchChiTietList(chiTietProduct.id, filterMauSac, filterKichThuoc, filterTrangThai);
-                                }
-                                Swal.fire({
-                                  icon: 'success',
-                                  title: 'Đã xóa biến thể thành công!',
-                                  toast: true,
-                                  position: 'top-end',
-                                  showConfirmButton: false,
-                                  timer: 1500,
-                                  width: 250
-                                });
-                              } catch (error) {
-                                Swal.fire('Lỗi', 'Không thể xóa biến thể', 'error');
-                              }
-                            }}
-                            style={{ background: "#e53935", color: "#fff", border: "none", borderRadius: 4, padding: "4px 10px", cursor: "pointer", opacity: 0.8, marginLeft: 8 }}
-                          >
-                            Xóa
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            )}
-            <button type="button" onClick={closeChiTietModal} style={{ background: "#e53935", color: "#fff", border: "none", borderRadius: 6, padding: "8px 18px", fontWeight: 600, fontSize: 15, marginTop: 16 }}>Đóng</button>
-          </div>
-        </div>
-      )}
 
-      {/* Modal sửa biến thể */}
-      {showEditSpctModal && editSpct && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <h3>Sửa biến thể</h3>
-            <form onSubmit={handleEditSpct} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <label>Màu sắc:
-                <select
-                  value={editSpct.mauSac?.id || editSpct.idMauSac || ""}
-                  onChange={e => setEditSpct(f => ({
-                    ...f,
-                    mauSac: mauSacs.find(ms => ms.id === Number(e.target.value))
-                  }))}
-                  required
-                >
-                  <option value="">Chọn màu sắc</option>
-                  {mauSacs.map(ms => (
-                    <option key={ms.id} value={ms.id}>{ms.tenMauSac}</option>
-                  ))}
-                </select>
-              </label>
-              <label>Kích thước:
-                <select
-                  value={editSpct.kichThuoc?.id || editSpct.idKichThuoc || ""}
-                  onChange={e => setEditSpct(f => ({
-                    ...f,
-                    kichThuoc: kichThuocs.find(kt => kt.id === Number(e.target.value))
-                  }))}
-                  required
-                >
-                  <option value="">Chọn kích thước</option>
-                  {kichThuocs.map(kt => (
-                    <option key={kt.id} value={kt.id}>{kt.tenKichThuoc}</option>
-                  ))}
-                </select>
-              </label>
-              <label>Giá bán:
-                <input type="number" required value={editSpct.giaBan} onChange={e => setEditSpct(f => ({ ...f, giaBan: e.target.value }))} />
-              </label>
-              <label>Số lượng:
-                <input type="number" required value={editSpct.soLuong} onChange={e => setEditSpct(f => ({ ...f, soLuong: e.target.value }))} />
-              </label>
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                <button type="submit" style={{ background: "#1976d2", color: "#fff", border: "none", borderRadius: 6, padding: "8px 18px", fontWeight: 600, fontSize: 15 }}>Lưu</button>
-                <button type="button" onClick={closeEditSpctModal} style={{ background: "#e53935", color: "#fff", border: "none", borderRadius: 6, padding: "8px 18px", fontWeight: 600, fontSize: 15 }}>Hủy</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+
     </div>
   );
 };

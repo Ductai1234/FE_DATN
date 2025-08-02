@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Button, InputNumber, message, Modal } from 'antd';
+import { Button, InputNumber } from 'antd';
 import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { ShoppingCartOutlined, DeleteOutlined } from '@ant-design/icons';
+import Swal from 'sweetalert2';
 import './Cart.css';
 
 function Cart() {
@@ -22,13 +23,24 @@ function Cart() {
     setLoading(true);
     axios.get(`http://localhost:8080/api/gio-hang-chi-tiet/${userId}`)
       .then(res => setCart(res.data))
-      .catch(() => message.error('Không lấy được giỏ hàng!'))
+      .catch(() => Swal.fire({
+        icon: 'error',
+        title: 'Lỗi!',
+        text: 'Không lấy được giỏ hàng!'
+      }))
       .finally(() => setLoading(false));
   }, [userId]);
 
   useEffect(() => {
     axios.get(`http://localhost:3000/client/vouchers/${userId}`)
       .then(res => setVouchers(res.data.vouchers || []))
+      .catch(() => {});
+  }, [userId]);
+
+  // Load voucher đã áp dụng từ backend
+  useEffect(() => {
+    axios.get(`http://localhost:8080/api/gio-hang-chi-tiet/voucher-da-ap-dung/${userId}`)
+      .then(res => setSelectedVoucherIds(res.data.voucherIds || []))
       .catch(() => {});
   }, [userId]);
 
@@ -42,9 +54,35 @@ function Cart() {
   }, [cart, selectedVoucherIds, vouchers]);
 
   const handleVoucherToggle = (id) => {
-    setSelectedVoucherIds(prev =>
-      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-    );
+    const newSelectedIds = selectedVoucherIds.includes(id) 
+      ? selectedVoucherIds.filter(x => x !== id) 
+      : [...selectedVoucherIds, id];
+    
+    setSelectedVoucherIds(newSelectedIds);
+    
+    // Gọi API để lưu trạng thái voucher
+    axios.post(`http://localhost:8080/api/gio-hang-chi-tiet/ap-dung-voucher`, {
+      idKhachHang: userId,
+      voucherIds: newSelectedIds
+    })
+    .then(() => {
+      Swal.fire({
+        icon: 'success',
+        title: 'Thành công!',
+        text: 'Đã áp dụng voucher!',
+        timer: 1500,
+        showConfirmButton: false
+      });
+    })
+    .catch(() => {
+      // Nếu API call thất bại, revert lại state
+      setSelectedVoucherIds(selectedVoucherIds);
+      Swal.fire({
+        icon: 'error',
+        title: 'Lỗi!',
+        text: 'Không thể áp dụng voucher!'
+      });
+    });
   };
 
   const handleQuantityChange = (id, newQuantity) => {
@@ -53,35 +91,65 @@ function Cart() {
     })
       .then(() => {
         setCart(cart => cart.map(item => item.id === id ? { ...item, soLuong: newQuantity } : item));
-        message.success('Đã cập nhật số lượng!');
+        Swal.fire({
+          icon: 'success',
+          title: 'Thành công!',
+          text: 'Đã cập nhật số lượng!',
+          timer: 1500,
+          showConfirmButton: false
+        });
       })
-      .catch(() => message.error('Cập nhật thất bại!'));
+      .catch(() => Swal.fire({
+        icon: 'error',
+        title: 'Lỗi!',
+        text: 'Cập nhật thất bại!'
+      }));
   };
 
   const handleDeleteAll = () => {
-    Modal.confirm({
+    Swal.fire({
       title: 'Xác nhận',
-      content: 'Bạn có chắc muốn xóa toàn bộ giỏ hàng không?',
-      okText: 'Đồng ý',
-      cancelText: 'Hủy',
-      onOk: () => {
+      text: 'Bạn có chắc muốn xóa toàn bộ giỏ hàng không?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Đồng ý',
+      cancelButtonText: 'Hủy'
+    }).then((result) => {
+      if (result.isConfirmed) {
         axios.delete(`http://localhost:8080/api/gio-hang-chi-tiet/xoa-tat-ca/${userId}`)
           .then(() => {
             setCart([]);
-            message.success('Đã xóa toàn bộ giỏ hàng!');
+            Swal.fire({
+              icon: 'success',
+              title: 'Thành công!',
+              text: 'Đã xóa toàn bộ giỏ hàng!',
+              timer: 1500,
+              showConfirmButton: false
+            });
           })
-          .catch(() => message.error('Xóa thất bại!'));
+          .catch(() => Swal.fire({
+            icon: 'error',
+            title: 'Lỗi!',
+            text: 'Xóa thất bại!'
+          }));
       }
     });
   };
 
   const handleDeleteItem = (idSanPhamChiTiet) => {
-    Modal.confirm({
+    Swal.fire({
       title: 'Xác nhận',
-      content: 'Bạn có chắc muốn xóa sản phẩm này khỏi giỏ hàng không?',
-      okText: 'Đồng ý',
-      cancelText: 'Hủy',
-      onOk: () => {
+      text: 'Bạn có chắc muốn xóa sản phẩm này khỏi giỏ hàng không?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Đồng ý',
+      cancelButtonText: 'Hủy'
+    }).then((result) => {
+      if (result.isConfirmed) {
         axios.delete(`http://localhost:8080/api/gio-hang-chi-tiet/xoa`, {
           params: {
             idKhachHang: userId,
@@ -90,9 +158,19 @@ function Cart() {
         })
           .then(() => {
             setCart(cart => cart.filter(item => item.sanPhamChiTiet.id !== idSanPhamChiTiet));
-            message.success('Đã xóa sản phẩm khỏi giỏ hàng!');
+            Swal.fire({
+              icon: 'success',
+              title: 'Thành công!',
+              text: 'Đã xóa sản phẩm khỏi giỏ hàng!',
+              timer: 1500,
+              showConfirmButton: false
+            });
           })
-          .catch(() => message.error('Xóa sản phẩm thất bại!'));
+          .catch(() => Swal.fire({
+            icon: 'error',
+            title: 'Lỗi!',
+            text: 'Xóa sản phẩm thất bại!'
+          }));
       }
     });
   };

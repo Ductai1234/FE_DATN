@@ -19,7 +19,15 @@ const categoryImages = {
 
 // Hàm lấy ảnh sản phẩm hoặc ảnh mẫu theo loại
 const getProductImage = (product) => {
-  return '/unnamed.jpg';
+  let img = product?.imanges;
+  if (!img) return '/unnamed.jpg';
+  if (Array.isArray(img)) img = img[0];
+  if (typeof img === 'string' && img.includes(',')) img = img.split(',')[0];
+  img = img.trim();
+  if (!img) return '/unnamed.jpg';
+  if (img.startsWith('http')) return img;
+  if (img.startsWith('/')) return 'http://localhost:8080' + img;
+  return 'http://localhost:8080/images/' + img;
 };
 
 function ProductList() {

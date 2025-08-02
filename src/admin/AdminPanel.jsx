@@ -13,6 +13,7 @@ import {
   BarChartOutlined,
 } from '@ant-design/icons';
 import SanPhamPage from './SanPhamPage';
+import DetailSanPhamPage from './DetailSanPhamPage';
 import NhanVienPage from './NhanVienPage';
 import VoucherPage from './VoucherPage';
 import KhachHangPage from './KhachHangPage';
@@ -22,6 +23,7 @@ import OrderDetailPage from './OrderDetailPage';
 import StatisticsPage from './StatisticsPage';
 import BanHangTaiQuayPage from './BanHangTaiQuayPage';
 import KhuyenMaiPage from './KhuyenMaiPage';
+import ApDungKhuyenMaiPage from './ApDungKhuyenMaiPage';
 import OrderDetailPOSPage from './OrderDetailPOSPage';
 import '../styles/AdminPanel.css';
 
@@ -147,9 +149,11 @@ function AdminPanel() {
           <Routes>
             <Route index element={<SanPhamPage />} />
             <Route path="products" element={<SanPhamPage />} />
+            <Route path="products/:id" element={<DetailSanPhamPage />} />
             <Route path="staff" element={<NhanVienPage />} />
             <Route path="vouchers" element={<VoucherPage />} />
             <Route path="promotions" element={<KhuyenMaiPage />} />
+            <Route path="ap-dung-khuyen-mai/:khuyenMaiId" element={<ApDungKhuyenMaiPage />} />
             <Route path="customers" element={<KhachHangPage />} />
             <Route path="attributes/*" element={<ThuocTinhPage />} />
             <Route path="orders" element={<DonHangPage />} />
